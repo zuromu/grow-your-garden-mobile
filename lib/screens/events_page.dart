@@ -100,24 +100,6 @@ class _EventsPageState extends State<EventsPage> {
     return Scaffold(
       backgroundColor: eventPage,
       appBar: AppBar(title: const Text('Events'), backgroundColor: Colors.white),
-      drawer: Drawer(
-        child: ListView(
-          children: [
-            const DrawerHeader(child: Text('Grow Your Garden', style: TextStyle(fontSize: 22))),
-            ListTile(
-              leading: const Icon(Icons.spa_outlined),
-              title: const Text('Garden'),
-              onTap: () => Navigator.pushReplacementNamed(context, '/garden'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: const Text('Events'),
-              selected: true,
-              onTap: () => Navigator.pop(context),
-            ),
-          ],
-        ),
-      ),
       body: RefreshIndicator(
         onRefresh: () async {
           _reload();

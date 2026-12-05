@@ -474,38 +474,6 @@ class _GardenPageState extends State<GardenPage> {
         backgroundColor: gardenLight,
         foregroundColor: gardenInk,
       ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            children: [
-              const DrawerHeader(
-                decoration: BoxDecoration(color: gardenLight),
-                child: Text(
-                  'Grow Your Garden',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.home_outlined),
-                title: const Text('Home'),
-                onTap: () {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    '/',
-                    (route) => false,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.spa_outlined),
-                title: const Text('Garden'),
-                selected: true,
-                onTap: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-        ),
-      ),
       body: RefreshIndicator(
         onRefresh: loadGarden,
         child: ListView(
