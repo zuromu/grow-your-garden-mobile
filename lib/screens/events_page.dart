@@ -11,6 +11,7 @@ import 'event_form_page.dart';
 
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/events_provider.dart';
 
 /// The Plant Event list: search, filters, cards, and every empty or error state from Figma.
 class EventsPage extends StatefulWidget {
@@ -24,39 +25,27 @@ class EventsPage extends StatefulWidget {
 }
 
 class _EventsPageState extends State<EventsPage> {
-    // Always uses the current login token, so logging in takes effect right away.
+  // Always uses the current login token, so logging in takes effect right away.
   EventService get _service =>
       widget.service ?? EventService(token: context.read<AuthProvider>().token);
+
+  late final EventsProvider _events;
   final _searchController = TextEditingController();
   Timer? _searchTimer;
 
-  String _filter = 'upcoming';
-  String _query = '';
-  late Future<List<Event>> _events = _load();
-
   static const _filters = {'upcoming': 'Upcoming', 'month': 'This month', 'mine': 'My events'};
 
-  Future<List<Event>> _load() => _service.getEvents(filter: _filter, query: _query);
-
-  // Braces matter: setState must not return the Future
-  void _reload() {
-    setState(() {
-      _events = _load();
-    });
+  @override
+  void initState() {
+    super.initState();
+    _events = EventsProvider(() => _service);
+    _events.load();
   }
 
-  void _setFilter(String filter) {
-    _filter = filter;
-    _reload();
-  }
-
-  // Wait until the user stops typing for a moment, so we don't call the API on every letter
+  // Debounce: wait until the user stops typing for 300 ms, so we don't call the API on every letter
   void _onSearchChanged(String text) {
     _searchTimer?.cancel();
-    _searchTimer = Timer(const Duration(milliseconds: 400), () {
-      _query = text.trim();
-      _reload();
-    });
+    _searchTimer = Timer(const Duration(milliseconds: 300), () => _events.setQuery(text.trim()));
   }
 
   Future<void> _host() async {
@@ -70,15 +59,14 @@ class _EventsPageState extends State<EventsPage> {
     );
     if (created == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event hosted. It's on the Events page now.")));
-    _reload();
+    _events.load();
   }
 
   void _clearSearch() {
     _searchController.clear();
-    _query = '';
-    _reload();
+    _events.setQuery('');
   }
-  
+
   Future<void> _openEvent(Event event) async {
     final result = await Navigator.push(
       context,
@@ -89,110 +77,117 @@ class _EventsPageState extends State<EventsPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event deleted. It's off the Events page now.")));
     }
     // Load again so RSVP counts and deleted events are up to date
-    _reload();
+    _events.load();
   }
-
 
   @override
   void dispose() {
     _searchTimer?.cancel();
     _searchController.dispose();
+    _events.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: eventPage,
-      appBar: AppBar(title: const Text('Events'), backgroundColor: Colors.white),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          _reload();
-          await _events.catchError((_) => <Event>[]);
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          children: [
-            TextField(
-              controller: _searchController,
-              onChanged: _onSearchChanged,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search by event or theme plant...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+    return ChangeNotifierProvider.value(
+      value: _events,
+      child: Scaffold(
+        backgroundColor: eventPage,
+        appBar: AppBar(title: const Text('Events'), backgroundColor: Colors.white),
+        body: RefreshIndicator(
+          onRefresh: _events.load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            children: [
+              TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search by event or theme plant...',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final entry in _filters.entries)
-                  ChoiceChip(
-                    label: Text(entry.value),
-                    selected: _filter == entry.key,
-                    selectedColor: eventSoft,
-                    onSelected: (_) => _setFilter(entry.key),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<Event>>(
-              future: _events,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Column(
-                    children: [EventCardSkeleton(), SizedBox(height: 16), EventCardSkeleton()],
-                  );
-                }
-                if (snapshot.hasError) {
-                  return MessageBox(
-                    icon: Icons.close,
-                    title: "Couldn't load events",
-                    message: snapshot.error.toString(),
-                    buttonLabel: 'Try again',
-                    onPressed: _reload,
-                  );
-                }
-                final events = snapshot.data!;
-                if (events.isEmpty) return _emptyState();
-                return Column(
+              const SizedBox(height: 12),
+              // Consumer rebuilds only this part when the provider changes
+              Consumer<EventsProvider>(
+                builder: (context, events, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final event in events) ...[
-                      EventCard(event: event, onTap: () => _openEvent(event)),
-                      const SizedBox(height: 16),
-                    ],
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final entry in _filters.entries)
+                          ChoiceChip(
+                            label: Text(entry.value),
+                            selected: events.filter == entry.key,
+                            selectedColor: eventSoft,
+                            onSelected: (_) => events.setFilter(entry.key),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _list(events),
                   ],
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _host,
-        backgroundColor: eventBrand,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Host an event'),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _host,
+          backgroundColor: eventBrand,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add),
+          label: const Text('Host an event'),
+        ),
       ),
     );
   }
 
+  // Loading, error, empty or the cards
+  Widget _list(EventsProvider events) {
+    if (events.loading) {
+      return const Column(
+        children: [EventCardSkeleton(), SizedBox(height: 16), EventCardSkeleton()],
+      );
+    }
+    if (events.error != null) {
+      return MessageBox(
+        icon: Icons.close,
+        title: "Couldn't load events",
+        message: events.error.toString(),
+        buttonLabel: 'Try again',
+        onPressed: events.load,
+      );
+    }
+    if (events.events.isEmpty) return _emptyState(events);
+    return Column(
+      children: [
+        for (final event in events.events) ...[
+          EventCard(event: event, onTap: () => _openEvent(event)),
+          const SizedBox(height: 16),
+        ],
+      ],
+    );
+  }
+
   // The right empty message for the search or filter the user picked
-  Widget _emptyState() {
-    if (_query.isNotEmpty) {
+  Widget _emptyState(EventsProvider events) {
+    if (events.query.isNotEmpty) {
       return MessageBox(
         icon: Icons.search,
-        title: 'No events match "$_query"',
+        title: 'No events match "${events.query}"',
         message: 'Try another word, or search by a plant name like tomato.',
         buttonLabel: 'Clear search',
         onPressed: _clearSearch,
       );
     }
-    if (_filter == 'mine' && _service.token == null) {
+    if (events.filter == 'mine' && _service.token == null) {
       return MessageBox(
         icon: Icons.person_outline,
         title: 'Log in to see your events',
@@ -201,13 +196,13 @@ class _EventsPageState extends State<EventsPage> {
         onPressed: () {},
       );
     }
-    if (_filter == 'month') {
+    if (events.filter == 'month') {
       return MessageBox(
         icon: Icons.event_outlined,
         title: 'Nothing this month',
         message: 'Upcoming shows the events after this month.',
         buttonLabel: 'See upcoming',
-        onPressed: () => _setFilter('upcoming'),
+        onPressed: () => events.setFilter('upcoming'),
       );
     }
     return MessageBox(
