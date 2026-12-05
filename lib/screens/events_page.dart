@@ -11,6 +11,7 @@ import 'event_form_page.dart';
 
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../theme/app_theme.dart';
 import '../providers/events_provider.dart';
 
 /// The Plant Event list: search, filters, cards, and every empty or error state from Figma.
@@ -94,7 +95,7 @@ class _EventsPageState extends State<EventsPage> {
       value: _events,
       child: Scaffold(
         backgroundColor: eventPage,
-        appBar: AppBar(title: const Text('Events'), backgroundColor: Colors.white),
+        appBar: AppBar(title: const Text('Events'), backgroundColor: eventPage),
         body: RefreshIndicator(
           onRefresh: _events.load,
           child: ListView(
@@ -108,8 +109,11 @@ class _EventsPageState extends State<EventsPage> {
                   hintText: 'Search by event or theme plant...',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+                  fillColor: eventTint,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -118,17 +122,10 @@ class _EventsPageState extends State<EventsPage> {
                 builder: (context, events, _) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final entry in _filters.entries)
-                          ChoiceChip(
-                            label: Text(entry.value),
-                            selected: events.filter == entry.key,
-                            selectedColor: eventSoft,
-                            onSelected: (_) => events.setFilter(entry.key),
-                          ),
-                      ],
+                    _FilterPills(
+                      options: _filters,
+                      selected: events.filter,
+                      onSelected: events.setFilter,
                     ),
                     const SizedBox(height: 12),
                     _list(events),
@@ -244,7 +241,51 @@ class _EventsPageState extends State<EventsPage> {
   }
 }
 
-/// The dashed box from Figma for empty and error states: icon, title, one sentence, one button.
+/// The three filters as one soft pill with the chosen one in white, like Figma.
+class _FilterPills extends StatelessWidget {
+  const _FilterPills({required this.options, required this.selected, required this.onSelected});
+
+  final Map<String, String> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: eventTint, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        children: [
+          for (final entry in options.entries)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelected(entry.key),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected == entry.key ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    entry.value,
+                    style: TextStyle(
+                      fontWeight: selected == entry.key ? FontWeight.w800 : FontWeight.w600,
+                      color: selected == entry.key ? eventInk : eventInkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The soft box from Figma for empty and error states: icon, title, one sentence, one button.
 class MessageBox extends StatelessWidget {
   const MessageBox({
     super.key,
@@ -266,8 +307,9 @@ class MessageBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: eventInk.withValues(alpha: 0.3), width: 2),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: eventLine),
       ),
       child: Column(
         children: [
@@ -275,7 +317,7 @@ class MessageBox extends StatelessWidget {
           const SizedBox(height: 12),
           Text(title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: eventInk)),
+              style: const TextStyle(fontFamily: titleFont, fontSize: 22, color: eventInk)),
           const SizedBox(height: 8),
           Text(message, textAlign: TextAlign.center, style: const TextStyle(color: eventInkSoft)),
           const SizedBox(height: 16),

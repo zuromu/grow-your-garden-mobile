@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/event.dart';
 import '../services/event_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/event_card.dart';
 import 'event_form_page.dart';
 import 'events_page.dart';
@@ -195,7 +196,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
         }
         return Scaffold(
           backgroundColor: eventPage,
-          appBar: AppBar(title: const Text('Back to events'), backgroundColor: Colors.white),
+          appBar: AppBar(
+            title: const Text('Back to events', style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w800)),
+            backgroundColor: eventPage,
+          ),
           body: body,
           bottomNavigationBar: bottom,
         );
@@ -219,11 +223,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (event.themePlantName != null) ...[PlantTag(name: event.themePlantName!), const SizedBox(height: 12)],
-              Text(event.name, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, color: eventInk)),
+              Text(event.name, style: const TextStyle(fontFamily: titleFont, fontSize: 32, height: 1.2, color: eventInk)),
               const SizedBox(height: 12),
-              _info(Icons.calendar_today_outlined, longDate(event.startTime)),
-              _info(Icons.schedule, eventTimeRange(event)),
-              _info(Icons.place_outlined, event.location),
+              _tile(Icons.calendar_today_outlined, longDate(event.startTime), eventTimeRange(event)),
+              _tile(Icons.place_outlined, event.location, null),
               const Divider(height: 32),
               const Text('About this event', style: _heading),
               const SizedBox(height: 8),
@@ -255,7 +258,32 @@ class _EventDetailPageState extends State<EventDetailPage> {
     );
   }
 
-  static const _heading = TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: eventInk);
+  static const _heading = TextStyle(fontFamily: titleFont, fontSize: 20, color: eventInk);
+
+  // An info row with the lilac icon square from Figma
+  Widget _tile(IconData icon, String title, String? subtitle) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: eventLilac, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 22, color: eventInk),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: eventInk)),
+                  if (subtitle != null) Text(subtitle, style: const TextStyle(fontSize: 13, color: eventInkSoft)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _info(IconData icon, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -328,7 +356,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
           color: isHost ? eventTint : Colors.white,
-          border: const Border(top: BorderSide(color: eventInk, width: 2)),
+          border: const Border(top: BorderSide(color: eventLine)),
         ),
         child: Row(children: [left, const SizedBox(width: 12), right]),
       ),
@@ -352,7 +380,7 @@ class _SheetBody extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: eventInk)),
+            Text(title, style: const TextStyle(fontFamily: titleFont, fontSize: 24, color: eventInk)),
             const SizedBox(height: 12),
             ...children,
           ],

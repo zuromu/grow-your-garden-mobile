@@ -40,7 +40,7 @@ void main() {
     expect(find.text('Community Seed Swap'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Community Seed Swap'), findsOneWidget);
-    expect(find.text('CHERRY TOMATO'), findsOneWidget);
+    expect(find.text('Cherry tomato'), findsOneWidget);
     expect(find.text('27 going'), findsOneWidget);
   });
 
