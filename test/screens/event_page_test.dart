@@ -6,6 +6,7 @@ import 'package:grow_your_garden_mobile/services/event_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const jsonHeaders = {'content-type': 'application/json'};
 
@@ -31,6 +32,8 @@ Widget app(MockClient client) =>
     MaterialApp(home: EventsPage(service: EventService(client: client)));
 
 void main() {
+  // Fake phone storage, so the offline cache works in tests
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('shows skeletons, then the event cards', (tester) async {
     await tester.pumpWidget(app(MockClient((request) async =>
         http.Response(jsonEncode([eventJson('Community Seed Swap')]), 200, headers: jsonHeaders))));
@@ -93,5 +96,16 @@ void main() {
     await tester.tap(find.text('My events'));
     await tester.pumpAndSettle();
     expect(find.text('Log in to see your events'), findsOneWidget);
+  });
+  
+  testWidgets('offline shows the events saved last time with a note', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'events_cache_upcoming': jsonEncode([eventJson('Saved Seed Swap')]),
+    });
+    await tester.pumpWidget(app(MockClient((request) async => throw http.ClientException('offline'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved Seed Swap'), findsOneWidget);
+    expect(find.textContaining("You're offline"), findsOneWidget);
+    expect(find.text("Couldn't load events"), findsNothing);
   });
 }

@@ -168,6 +168,21 @@ class _EventsPageState extends State<EventsPage> {
     if (events.events.isEmpty) return _emptyState(events);
     return Column(
       children: [
+        if (events.offline) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: eventTint, borderRadius: BorderRadius.circular(16)),
+            child: const Row(
+              children: [
+                Icon(Icons.cloud_off, color: eventBrand),
+                SizedBox(width: 8),
+                Expanded(child: Text("You're offline. These are the events saved last time.")),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        
         for (final event in events.events) ...[
           EventCard(event: event, onTap: () => _openEvent(event)),
           const SizedBox(height: 16),
