@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/event.dart';
+import '../theme/app_theme.dart';
 
 // Colours from the website and the Figma design system
 const eventBrand = Color(0xFF17653B);
@@ -10,6 +11,8 @@ const eventPage = Color(0xFFEEF0EA);
 const eventTint = Color(0xFFE8F7DF);
 const eventSoft = Color(0xFFBEFFB8);
 const eventPink = Color(0xFFFFB8B9);
+const eventLilac = Color(0xFFD1D4FF);
+const eventLine = Color(0xFFC1C8C1);
 
 const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -39,13 +42,18 @@ class EventCover extends StatelessWidget {
       alignment: Alignment.center,
       child: const Icon(Icons.spa_outlined, size: 40, color: eventBrand),
     );
-    if (event.coverUrl.isEmpty) return placeholder;
-    return Image.network(
-      event.coverUrl,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stack) => placeholder,
+    // Hero: the same photo flies from the card to the detail page
+    return Hero(
+      tag: 'event-cover-${event.id}',
+      child: event.coverUrl.isEmpty
+          ? placeholder
+          : Image.network(
+              event.coverUrl,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => placeholder,
+            ),
     );
   }
 }
@@ -65,12 +73,12 @@ class DateBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: eventInk, width: 2),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(twoDigits(local.day), style: const TextStyle(fontSize: 20, color: eventInk)),
+          Text(twoDigits(local.day),
+              style: const TextStyle(fontFamily: titleFont, fontSize: 22, height: 1.1, color: eventInk)),
           Text(_months[local.month - 1],
               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: eventBrand)),
         ],
@@ -93,8 +101,8 @@ class EventCard extends StatelessWidget {
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: eventInk, width: 2),
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: eventLine),
       ),
       child: InkWell(
         onTap: onTap,
@@ -117,15 +125,15 @@ class EventCard extends StatelessWidget {
                     const SizedBox(height: 8),
                   ],
                   Text(event.name,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: eventInk)),
+                      style: const TextStyle(fontFamily: titleFont, fontSize: 24, height: 1.25, color: eventInk)),
                   const SizedBox(height: 8),
                   _MetaRow(icon: Icons.schedule, text: eventTimeRange(event)),
                   const SizedBox(height: 4),
                   _MetaRow(icon: Icons.place_outlined, text: event.location),
-                  const Divider(height: 24),
+                  const SizedBox(height: 16),
                   Text(
                     event.isGoing ? 'You + ${event.goingCount - 1} going' : '${event.goingCount} going',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: eventInk),
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: eventInkSoft),
                   ),
                 ],
               ),
@@ -145,10 +153,9 @@ class PlantTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: eventPink, borderRadius: BorderRadius.circular(999)),
-      child: Text(name.toUpperCase(),
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: eventInk)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: eventLilac, borderRadius: BorderRadius.circular(999)),
+      child: Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: eventInk)),
     );
   }
 }
@@ -186,8 +193,8 @@ class EventCardSkeleton extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFC1C8C1), width: 2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: eventLine),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

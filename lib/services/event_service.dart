@@ -51,10 +51,15 @@ class EventService {
 
   /// filter is "upcoming", "month" or "mine", like the website.
   Future<List<Event>> getEvents({String filter = 'upcoming', String query = ''}) async {
+    final data = await getEventsJson(filter: filter, query: query);
+    return data.map((item) => Event.fromJson(item as Map<String, dynamic>)).toList();
+  }
+
+  /// The same list as plain JSON, so EventsProvider can save it for offline use.
+  Future<List<dynamic>> getEventsJson({String filter = 'upcoming', String query = ''}) async {
     final params = {'filter': filter, if (query.isNotEmpty) 'q': query};
     final response = await _send(() => _client.get(_uri('/events/api/', params), headers: _headers));
-    final data = jsonDecode(response.body) as List;
-    return data.map((item) => Event.fromJson(item as Map<String, dynamic>)).toList();
+    return jsonDecode(response.body) as List;
   }
 
   Future<Event> getEvent(String id) async {

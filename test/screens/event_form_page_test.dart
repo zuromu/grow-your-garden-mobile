@@ -61,7 +61,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher.views.first.resetPhysicalSize();
   });
 
-  testWidgets('sending an empty form shows the errors and calls no API', (tester) async {
+  testWidgets('Next on an empty first step shows the errors, stays there and calls no API', (tester) async {
     var posts = 0;
     final service = EventService(token: 't', client: MockClient((request) async {
       if (request.method == 'POST') posts++;
@@ -69,12 +69,57 @@ void main() {
     }));
     await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Host event'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Please give your event a name.'), findsOneWidget);
-    expect(find.text('Please pick a date.'), findsOneWidget);
     expect(find.text('Please add a location.'), findsOneWidget);
+    expect(find.text('Start time'), findsNothing); // still on step 1
     expect(posts, 0);
+  });
+
+  testWidgets('the steps go Basics, When, Details and Back keeps what you typed', (tester) async {
+    final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
+    await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Event name'), 'Seed Swap');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Location'), 'Menteng Urban Farm');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 2: the date and time. Next without them says what is missing.
+    expect(find.text('Start time'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please pick a date.'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Event name'), findsOneWidget);
+    expect(find.text('Seed Swap'), findsOneWidget);
+  });
+
+  testWidgets('a name that is too short is refused', (tester) async {
+    final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
+    await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Event name'), 'ab');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Location'), 'Menteng Urban Farm');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('The name needs at least 3 letters.'), findsOneWidget);
+  });
+
+  testWidgets('the buttons stay above the keyboard', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300); // an open keyboard
+    final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
+    await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextFormField, 'Event name'));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('Next')).dy, lessThanOrEqualTo(500));
   });
 
   testWidgets('an http photo link is refused before sending', (tester) async {
