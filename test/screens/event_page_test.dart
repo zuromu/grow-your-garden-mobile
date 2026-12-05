@@ -108,4 +108,22 @@ void main() {
     expect(find.textContaining("You're offline"), findsOneWidget);
     expect(find.text("Couldn't load events"), findsNothing);
   });
+
+  testWidgets('phone shows one card per row, tablet shows two', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    Widget twoEvents() => app(MockClient((request) async => http.Response(
+        jsonEncode([eventJson('Seed Swap'), eventJson('Harvest Day')]), 200,
+        headers: jsonHeaders)));
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+
+    tester.view.physicalSize = const Size(400, 2000); // phone
+    await tester.pumpWidget(twoEvents());
+    await tester.pumpAndSettle();
+    expect(top('Harvest Day'), greaterThan(top('Seed Swap')));
+
+    tester.view.physicalSize = const Size(1000, 2000); // tablet
+    await tester.pumpAndSettle();
+    expect(top('Harvest Day'), top('Seed Swap'));
+  });
 }

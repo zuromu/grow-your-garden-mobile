@@ -39,13 +39,18 @@ class EventCover extends StatelessWidget {
       alignment: Alignment.center,
       child: const Icon(Icons.spa_outlined, size: 40, color: eventBrand),
     );
-    if (event.coverUrl.isEmpty) return placeholder;
-    return Image.network(
-      event.coverUrl,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stack) => placeholder,
+    // Hero: the same photo flies from the card to the detail page
+    return Hero(
+      tag: 'event-cover-${event.id}',
+      child: event.coverUrl.isEmpty
+          ? placeholder
+          : Image.network(
+              event.coverUrl,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => placeholder,
+            ),
     );
   }
 }

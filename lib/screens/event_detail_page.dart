@@ -316,7 +316,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
           backgroundColor: event.isGoing ? eventBrand : eventInk,
           minimumSize: const Size(120, 48),
         ),
-        child: Text(label),
+        // Fades between RSVP and Going ✓ instead of jumping
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: Text(label, key: ValueKey(label)),
+        ),
       );
     }
     return SafeArea(

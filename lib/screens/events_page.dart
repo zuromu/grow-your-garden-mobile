@@ -167,6 +167,7 @@ class _EventsPageState extends State<EventsPage> {
     }
     if (events.events.isEmpty) return _emptyState(events);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (events.offline) ...[
           Container(
@@ -182,11 +183,24 @@ class _EventsPageState extends State<EventsPage> {
           ),
           const SizedBox(height: 16),
         ],
-        
-        for (final event in events.events) ...[
-          EventCard(event: event, onTap: () => _openEvent(event)),
-          const SizedBox(height: 16),
-        ],
+        // Phone: one card per row. Tablet (600 px or wider): two.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 600 ? 2 : 1;
+            final cardWidth = (constraints.maxWidth - 16 * (columns - 1)) / columns;
+            return Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                for (final event in events.events)
+                  SizedBox(
+                    width: cardWidth,
+                    child: EventCard(event: event, onTap: () => _openEvent(event)),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
