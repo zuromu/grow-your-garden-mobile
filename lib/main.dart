@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'screens/events_page.dart';
 import 'screens/garden_page.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const GrowYourGardenApp());
@@ -14,11 +15,7 @@ class GrowYourGardenApp extends StatelessWidget {
     return MaterialApp(
       title: 'Grow Your Garden',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF287A49)),
-        scaffoldBackgroundColor: const Color(0xFFFFFCF7),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
       initialRoute: '/garden',
       routes: {
         '/': (context) => const HomePage(),
