@@ -9,6 +9,9 @@ import '../widgets/event_card.dart';
 import 'event_detail_page.dart';
 import 'event_form_page.dart';
 
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+
 /// The Plant Event list: search, filters, cards, and every empty or error state from Figma.
 class EventsPage extends StatefulWidget {
   const EventsPage({super.key, this.service});
@@ -21,7 +24,9 @@ class EventsPage extends StatefulWidget {
 }
 
 class _EventsPageState extends State<EventsPage> {
-  late final EventService _service = widget.service ?? EventService();
+    // Always uses the current login token, so logging in takes effect right away.
+  EventService get _service =>
+      widget.service ?? EventService(token: context.read<AuthProvider>().token);
   final _searchController = TextEditingController();
   Timer? _searchTimer;
 
