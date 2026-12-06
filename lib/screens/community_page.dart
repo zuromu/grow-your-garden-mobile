@@ -147,7 +147,7 @@ class _CommunityPageState extends State<CommunityPage> {
                   );
                 }
 
-                final data = <Question>[];
+                final data = snapshot.data!;
                 if (data.isEmpty) {
                   return _message(
                     MessageBox(
