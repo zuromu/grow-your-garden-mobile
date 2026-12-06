@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../models/question.dart';
+import '../providers/auth_provider.dart';
+import '../services/community_service.dart';
 import '../theme/app_theme.dart';
+import 'events_page.dart' show MessageBox;
 
 // Colors from the Figma that aren't in AppColors yet.
 const _tagPink = Color(0xFFF1B9BB);
@@ -14,91 +19,6 @@ String timeAgo(DateTime time) {
   if (diff.inHours >= 1) return '${diff.inHours} hr';
   return '${diff.inMinutes} min';
 }
-
-class Question {
-  const Question({
-    required this.id,
-    required this.title,
-    required this.body,
-    required this.authorName,
-    required this.authorInitials,
-    required this.authorPicture,
-    required this.plantName,
-    required this.createdAt,
-    required this.answerCount,
-    required this.voteCount,
-    required this.isVoted,
-  });
-
-  final int id;
-  final String title;
-  final String body;
-  final String authorName;
-  final String authorInitials;
-  final String authorPicture; // "" when the user has no picture
-  final String? plantName; // null when the question has no plant
-  final DateTime createdAt;
-  final int answerCount;
-  final int voteCount;
-  final bool isVoted;
-}
-
-// The first two are copied from your API. The other two are made up
-// so that the three sorts give visibly different orders.
-final _questions = [
-  Question(
-    id: 77,
-    title: 'test',
-    body: 'ete',
-    authorName: 'dummyaccount',
-    authorInitials: 'D',
-    authorPicture: '',
-    plantName: null,
-    createdAt: DateTime.parse('2026-11-23T14:28:39+07:00'),
-    answerCount: 0,
-    voteCount: 0,
-    isVoted: false,
-  ),
-  Question(
-    id: 73,
-    title: 'How to cook corn?',
-    body: 'I want to eat my corn',
-    authorName: 'dummyaccountz',
-    authorInitials: 'D',
-    authorPicture: '',
-    plantName: 'Corn',
-    createdAt: DateTime.parse('2026-11-04T14:49:17+07:00'),
-    answerCount: 2,
-    voteCount: 1,
-    isVoted: false,
-  ),
-  Question(
-    id: 70,
-    title: 'Why are my tomato leaves curling inward?',
-    body: 'The new leaves on my balcony tomatoes started curling this week and I am not sure on what to do. I feel like I have given it enough water. Could it be the sun?',
-    authorName: 'dummyaccountx',
-    authorInitials: 'D',
-    authorPicture: '',
-    plantName: 'Cherry tomato',
-    createdAt: DateTime.parse('2026-11-10T09:00:00+07:00'),
-    answerCount: 8,
-    voteCount: 42,
-    isVoted: false,
-  ),
-  Question(
-    id: 71,
-    title: 'How often should I water basil?',
-    body: 'Mine wilts by the afternoon even though I water in the morning.',
-    authorName: 'dummyaccountz',
-    authorInitials: 'D',
-    authorPicture: '',
-    plantName: 'Basil',
-    createdAt: DateTime.parse('2026-11-15T18:30:00+07:00'),
-    answerCount: 3,
-    voteCount: 1,
-    isVoted: false,
-  ),
-];
 
 enum QuestionSort {
   latest('Latest'),
@@ -119,10 +39,33 @@ class CommunityPage extends StatefulWidget {
 class _CommunityPageState extends State<CommunityPage> {
   // The one piece of state on this page: which chip is selected.
   QuestionSort _sort = QuestionSort.latest;
+  late Future<List<Question>> _future;
 
-  List<Question> get _sorted {
+  @override
+  void initState() {
+    super.initState();
+    _future = _fetch();
+  }
+
+  Future<List<Question>> _fetch() =>
+      CommunityService(token: context.read<AuthProvider>().token)
+          .getQuestions();
+
+  void _reload() => setState(() => _future = _fetch());
+
+  // RefreshIndicator wants a Future that finishes when loading is done
+  Future<void> _refresh() async {
+    _reload();
+    try {
+      await _future;
+    } catch (_) {
+      // The FutureBuilder shows the error, nothing to do here
+    }
+  }
+
+  List<Question> _sorted(List<Question> source) {
     // Copy first, so sorting doesn't reorder the original list.
-    final list = [..._questions];
+    final list = [...source];
     switch (_sort) {
       case QuestionSort.latest:
         list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -142,7 +85,6 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   Widget build(BuildContext context) {
-    final questions = _sorted;
     return Scaffold(
       appBar: AppBar(title: const Text('Community')),
       body: Column(
@@ -171,11 +113,38 @@ class _CommunityPageState extends State<CommunityPage> {
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              // Extra bottom space so the button doesn't cover the last card
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: questions.length,
-              itemBuilder: (context, i) => QuestionCard(question: questions[i]),
+            child: FutureBuilder<List<Question>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.brand),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: MessageBox(
+                      icon: Icons.close,
+                      title: "Couldn't load questions",
+                      message: snapshot.error.toString(),
+                      buttonLabel: 'Try again',
+                      onPressed: _reload,
+                    ),
+                  );
+                }
+                final questions = _sorted(snapshot.data!);
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    itemCount: questions.length,
+                    itemBuilder: (context, i) =>
+                        QuestionCard(question: questions[i]),
+                  ),
+                );
+              },
             ),
           ),
         ],
