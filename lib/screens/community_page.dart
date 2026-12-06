@@ -53,6 +53,9 @@ class _CommunityPageState extends State<CommunityPage> {
 
   void _reload() => setState(() => _future = _fetch());
 
+  // Placeholder: the ask-a-question flow arrives in step 6
+  void _ask() {}
+
   // RefreshIndicator wants a Future that finishes when loading is done
   Future<void> _refresh() async {
     _reload();
@@ -83,11 +86,22 @@ class _CommunityPageState extends State<CommunityPage> {
     return list;
   }
 
+  // Full-width, pull-to-refresh wrapper for the error and empty states
+  Widget _message(MessageBox box) => RefreshIndicator(
+    onRefresh: _refresh,
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [box],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Community')),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -122,9 +136,8 @@ class _CommunityPageState extends State<CommunityPage> {
                   );
                 }
                 if (snapshot.hasError) {
-                  return Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: MessageBox(
+                  return _message(
+                    MessageBox(
                       icon: Icons.close,
                       title: "Couldn't load questions",
                       message: snapshot.error.toString(),
@@ -133,7 +146,21 @@ class _CommunityPageState extends State<CommunityPage> {
                     ),
                   );
                 }
-                final questions = _sorted(snapshot.data!);
+
+                final data = <Question>[];
+                if (data.isEmpty) {
+                  return _message(
+                    MessageBox(
+                      icon: Icons.forum_outlined,
+                      title: 'No questions yet',
+                      message: 'Be the first to ask the community something about your plants.',
+                      buttonLabel: 'Ask a question',
+                      onPressed: _ask,
+                    ),
+                  );
+                }
+
+                final questions = _sorted(data);
                 return RefreshIndicator(
                   onRefresh: _refresh,
                   child: ListView.builder(
@@ -150,7 +177,7 @@ class _CommunityPageState extends State<CommunityPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {},
+        onPressed: _ask,
         backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
