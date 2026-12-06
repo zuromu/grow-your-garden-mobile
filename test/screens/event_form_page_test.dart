@@ -98,6 +98,35 @@ void main() {
     expect(find.text('Seed Swap'), findsOneWidget);
   });
 
+  testWidgets('the last step previews the event as the host types', (tester) async {
+    final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
+    await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Event name'), 'Seed Swap');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Location'), 'Menteng Urban Farm');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // A date next month, so the time can't be in the past
+    await tester.tap(find.text('Pick a date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('--:--').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Seed Swap'), findsOneWidget);
+    expect(find.text('Menteng Urban Farm'), findsOneWidget);
+  });
+
   testWidgets('a name that is too short is refused', (tester) async {
     final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
     await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service)));

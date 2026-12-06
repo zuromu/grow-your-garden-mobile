@@ -30,6 +30,7 @@ class _EventFormPageState extends State<EventFormPage> {
   late TimeOfDay? _start = widget.event == null ? null : TimeOfDay.fromDateTime(widget.event!.startTime.toLocal());
   late TimeOfDay? _end = widget.event?.endTime == null ? null : TimeOfDay.fromDateTime(widget.event!.endTime!.toLocal());
   late String? _plant = widget.event?.themePlant;
+  String? _plantName;
   late Future<List<PlantChoice>> _plants = _service.getPlantChoices();
 
   // Hosting is 3 steps (0 Basics, 1 When, 2 Details). Editing shows everything on one page.
@@ -326,7 +327,11 @@ class _EventFormPageState extends State<EventFormPage> {
                 const DropdownMenuItem(value: null, child: Text('No theme plant')),
                 for (final p in plants) DropdownMenuItem(value: p.slug, child: Text(p.name)),
               ],
-              onChanged: (value) => setState(() { _plant = value; _dirty = true; }),
+              onChanged: (value) => setState(() {
+                _plant = value;
+                _plantName = plants.where((p) => p.slug == value).firstOrNull?.name;
+                _dirty = true;
+              }),
             );
           },
         ),
@@ -401,7 +406,33 @@ class _EventFormPageState extends State<EventFormPage> {
               helper: 'Optional. Use a photo you own or a free one from Pexels.'),
           validator: _coverError,
         ),
+        if (!_editing) ...[const SizedBox(height: 24), _preview()],
       ];
+
+  // How the event will look in the list, updated as the host types
+  Widget _preview() => ListenableBuilder(
+        listenable: Listenable.merge([_name, _location, _cover]),
+        builder: (context, _) {
+          final cover = _cover.text.trim();
+          final event = Event(
+            name: _name.text.trim().isEmpty ? 'Your event name' : _name.text.trim(),
+            description: '',
+            location: _location.text.trim().isEmpty ? 'Location' : _location.text.trim(),
+            startTime: _combine(_start) ?? DateTime.now(),
+            endTime: _combine(_end),
+            themePlantName: _plantName,
+            coverUrl: _coverError(cover) == null ? cover : '',
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Preview', style: TextStyle(fontFamily: titleFont, fontSize: 20, color: eventInk)),
+              const SizedBox(height: 8),
+              IgnorePointer(child: EventCard(event: event, onTap: () {})),
+            ],
+          );
+        },
+      );
 
   // Back + Next on the steps, Host event or Save changes on the last one
   Widget _buttonBar() {
