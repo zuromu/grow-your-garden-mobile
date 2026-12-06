@@ -185,11 +185,11 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('a guest tapping Host an event is asked to log in', (tester) async {
+  testWidgets('a guest tapping Host is asked to log in', (tester) async {
     final service = EventService(client: MockClient((request) async => ok([])));
     await tester.pumpWidget(MaterialApp(home: EventsPage(service: service)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Host an event').first);
+    await tester.tap(find.text('Host').first);
     await tester.pumpAndSettle();
     expect(find.text('Log in to host an event'), findsOneWidget);
   });

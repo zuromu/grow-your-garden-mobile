@@ -95,11 +95,25 @@ class _EventsPageState extends State<EventsPage> {
       value: _events,
       child: Scaffold(
         backgroundColor: eventPage,
-        appBar: AppBar(title: const Text('Events'), backgroundColor: eventPage),
+        appBar: AppBar(
+          title: const Text('Events'),
+          backgroundColor: eventPage,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: FilledButton.icon(
+                onPressed: _host,
+                style: FilledButton.styleFrom(backgroundColor: eventBrand, minimumSize: const Size(0, 40)),
+                icon: const Icon(Icons.add, size: 20),
+                label: const Text('Host'),
+              ),
+            ),
+          ],
+        ),
         body: RefreshIndicator(
           onRefresh: _events.load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               TextField(
                 controller: _searchController,
@@ -134,13 +148,6 @@ class _EventsPageState extends State<EventsPage> {
               ),
             ],
           ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _host,
-          backgroundColor: eventBrand,
-          foregroundColor: Colors.white,
-          icon: const Icon(Icons.add),
-          label: const Text('Host an event'),
         ),
       ),
     );
@@ -180,27 +187,55 @@ class _EventsPageState extends State<EventsPage> {
           ),
           const SizedBox(height: 16),
         ],
-        // Phone: one card per row. Tablet (600 px or wider): two.
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 600 ? 2 : 1;
-            final cardWidth = (constraints.maxWidth - 16 * (columns - 1)) / columns;
-            return Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                for (final event in events.events)
-                  SizedBox(
-                    width: cardWidth,
-                    child: EventCard(event: event, onTap: () => _openEvent(event)),
-                  ),
-              ],
-            );
-          },
-        ),
+        ..._groups(events),
       ],
     );
   }
+
+  // Upcoming is split into "This month" and "Later" when both have events
+  List<Widget> _groups(EventsProvider events) {
+    final now = DateTime.now();
+    bool thisMonth(Event e) {
+      final d = e.startTime.toLocal();
+      return d.year == now.year && d.month == now.month;
+    }
+
+    final soon = events.events.where(thisMonth).toList();
+    final later = events.events.where((e) => !thisMonth(e)).toList();
+    if (events.filter != 'upcoming' || soon.isEmpty || later.isEmpty) {
+      return [_grid(events.events)];
+    }
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(text, style: const TextStyle(fontFamily: titleFont, fontSize: 24, color: eventInk)),
+        );
+    return [
+      heading('This month'),
+      _grid(soon),
+      const SizedBox(height: 24),
+      heading('Later'),
+      _grid(later),
+    ];
+  }
+
+  // Phone: one card per row. Tablet (600 px or wider): two.
+  Widget _grid(List<Event> items) => LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 600 ? 2 : 1;
+          final cardWidth = (constraints.maxWidth - 16 * (columns - 1)) / columns;
+          return Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              for (final event in items)
+                SizedBox(
+                  width: cardWidth,
+                  child: EventCard(event: event, onTap: () => _openEvent(event)),
+                ),
+            ],
+          );
+        },
+      );
 
   // The right empty message for the search or filter the user picked
   Widget _emptyState(EventsProvider events) {
