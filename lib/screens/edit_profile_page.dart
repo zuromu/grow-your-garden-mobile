@@ -173,17 +173,59 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Future<bool> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Leave without saving?'),
-        content: const Text('Your changes to your profile will be lost.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Leave'),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Leave without saving?',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Your changes to your profile will be lost.',
+                style: TextStyle(fontSize: 14, color: AppColors.inkSoft),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        foregroundColor: AppColors.ink,
+                        side: const BorderSide(color: AppColors.ink, width: 1.5),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Keep editing'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: AppColors.danger.withValues(alpha: 0.3),
+                        foregroundColor: AppColors.danger,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Leave'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
     return leave == true;
