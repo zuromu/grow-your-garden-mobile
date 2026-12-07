@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../router/routes.dart';
 import '../theme/app_theme.dart';
+import '../utils/auth_validators.dart';
 import '../widgets/auth_text_field.dart';
 
 /// "Welcome back" screen. Outside the tab bar.
@@ -20,6 +21,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _submitting = false;
@@ -35,6 +37,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _submit() async {
     final onLogin = widget.onLogin;
     if (onLogin == null || _submitting) return;
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -59,7 +62,9 @@ class _LoginPageState extends State<LoginPage> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
+              child: Form(
+                key: _formKey,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Welcome back', style: text.headlineMedium),
@@ -77,6 +82,7 @@ class _LoginPageState extends State<LoginPage> {
                     label: 'Username',
                     controller: _username,
                     hint: 'e.g. bengrows',
+                    validator: AuthValidators.loginUsername,
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: 16),
@@ -84,6 +90,7 @@ class _LoginPageState extends State<LoginPage> {
                     label: 'Password',
                     controller: _password,
                     hint: 'Your password',
+                    validator: AuthValidators.loginPassword,
                     obscureText: true,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
@@ -112,6 +119,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),

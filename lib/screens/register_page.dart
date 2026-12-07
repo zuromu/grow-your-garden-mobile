@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../router/routes.dart';
 import '../services/event_service.dart' show ApiException;
 import '../theme/app_theme.dart';
+import '../utils/auth_validators.dart';
 import '../widgets/auth_text_field.dart';
 
 /// What the register form sends.
@@ -42,6 +43,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _agreed = false;
+  String? _agreeError;
   bool _submitting = false;
   // Messages from the server, keyed like the Django API: username, email,
   // password1, password2, agree_terms.
@@ -60,6 +62,10 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _submit() async {
     final onRegister = widget.onRegister;
     if (onRegister == null || _submitting) return;
+    final fieldsOk = _formKey.currentState!.validate();
+    final agreeError = AuthValidators.agreed(_agreed);
+    setState(() => _agreeError = agreeError);
+    if (!fieldsOk || agreeError != null) return;
     setState(() {
       _submitting = true;
       _serverErrors = const {};
@@ -111,6 +117,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       controller: _username,
                       hint: 'Pick a name people will see',
                       errorText: _serverErrors['username'],
+                      validator: AuthValidators.username,
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 16),
@@ -119,6 +126,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       controller: _email,
                       hint: 'you@example.com',
                       errorText: _serverErrors['email'],
+                      validator: AuthValidators.email,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                     ),
@@ -129,6 +137,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       hint: 'At least 8 characters',
                       helper: 'Not only numbers, and not too close to your username.',
                       errorText: _serverErrors['password1'],
+                      validator: (value) => AuthValidators.password(value, username: _username.text),
                       obscureText: true,
                       textInputAction: TextInputAction.next,
                     ),
@@ -138,6 +147,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       controller: _confirm,
                       hint: 'Type it again',
                       errorText: _serverErrors['password2'],
+                      validator: (value) => AuthValidators.confirmPassword(value, _password.text),
                       obscureText: true,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
@@ -145,16 +155,19 @@ class _RegisterPageState extends State<RegisterPage> {
                     const SizedBox(height: 8),
                     CheckboxListTile(
                       value: _agreed,
-                      onChanged: (value) => setState(() => _agreed = value ?? false),
+                      onChanged: (value) => setState(() {
+                        _agreed = value ?? false;
+                        _agreeError = null;
+                      }),
                       title: const Text('I agree to be a kind neighbor'),
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
                     ),
-                    if (_serverErrors['agree_terms'] != null)
+                    if ((_agreeError ?? _serverErrors['agree_terms']) != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(
-                          _serverErrors['agree_terms']!,
+                          (_agreeError ?? _serverErrors['agree_terms'])!,
                           style: const TextStyle(fontSize: 14, color: AppColors.danger),
                         ),
                       ),
