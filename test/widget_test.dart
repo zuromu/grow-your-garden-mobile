@@ -1,20 +1,6 @@
+import 'package:grow_your_garden_mobile/screens/garden_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grow_your_garden_mobile/main.dart';
-import 'package:grow_your_garden_mobile/screens/garden_page.dart';
-import 'package:material_ui/material_ui.dart';
-
-void main() {
-  testWidgets('Garden tab renders the feed layout', (tester) async {
-    await tester.pumpWidget(const GrowYourGardenApp());
-
-    expect(find.byType(GardenPage), findsOneWidget);
-    expect(find.text('Garden'), findsWidgets);
-    expect(find.text('All'), findsOneWidget);
-    expect(find.byIcon(Icons.add_circle), findsOneWidget);
-  });
-
-}
-=======
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -24,7 +10,10 @@ void main() {
 
     // Verify that the Garden Page is displayed
     expect(
-      find.descendant(of: find.byType(GardenPage), matching: find.text('Garden')),
+      find.descendant(
+        of: find.byType(GardenPage),
+        matching: find.text('Garden'),
+      ),
       findsOneWidget,
     );
     expect(find.text('Community garden'), findsOneWidget);
@@ -36,6 +25,5 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Plant of the week'), findsOneWidget);
->>>>>>> origin/main
   });
 }
