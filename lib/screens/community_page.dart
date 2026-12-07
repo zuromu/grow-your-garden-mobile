@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'question_form_page.dart';
 import '../models/question.dart';
 import '../providers/auth_provider.dart';
 import '../services/community_service.dart';
@@ -119,8 +120,21 @@ class _CommunityPageState extends State<CommunityPage> {
     _load();
   }
 
-  // Placeholder: the ask-a-question flow is 6b
-  void _ask() {}
+  Future<void> _ask() async {
+    // Guests never reach the form
+    if (context.read<AuthProvider>().token == null) {
+      showLoginSheet(context, 'Log in to ask a question');
+      return;
+    }
+    final created = await Navigator.push<Question>(
+      context,
+      MaterialPageRoute(builder: (_) => QuestionFormPage(service: _service)),
+    );
+    if (created == null || !mounted) return;
+    // Put the new question at the top without reloading the whole list
+    setState(() => _items = [created, ..._items]);
+    _toast('Question posted');
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
