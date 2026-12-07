@@ -48,5 +48,21 @@ class Question {
   @JsonKey(includeToJson: false)
   final bool isVoted;
 
+  // Makes a copy with a few fields changed, since every field is final
+  Question copyWith({int? voteCount, bool? isVoted}) => Question(
+    id: id,
+    title: title,
+    body: body,
+    authorName: authorName,
+    authorInitials: authorInitials,
+    authorPicture: authorPicture,
+    plantId: plantId,
+    plantName: plantName,
+    createdAt: createdAt,
+    answerCount: answerCount,
+    voteCount: voteCount ?? this.voteCount,
+    isVoted: isVoted ?? this.isVoted,
+  );
+
   Map<String, dynamic> toJson() => _$QuestionToJson(this);
 }
