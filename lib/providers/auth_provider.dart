@@ -16,10 +16,16 @@ class AuthProvider extends ChangeNotifier {
   String? get token => _token;
   bool get isLoggedIn => _token != null;
 
+  // False until load() has read the saved token, so a screen can wait
+  // instead of flashing the guest view at someone who is logged in.
+  bool _ready = false;
+  bool get isReady => _ready;
+
   /// Call once when the app starts, so a saved login comes back.
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString(_tokenKey);
+    _ready = true;
     notifyListeners();
   }
 
@@ -57,6 +63,16 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _token = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+    notifyListeners();
+  }
+
+  /// The server said 401: the saved token no longer works (for example it was
+  /// revoked on another device). Forget it on this phone, no API call needed.
+  Future<void> expireSession() async {
+    if (_token == null) return;
     _token = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);

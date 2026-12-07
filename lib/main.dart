@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -5,17 +6,22 @@ import 'package:provider/provider.dart';
 import 'providers/auth_provider.dart';
 
 void main() {
+  // One AuthProvider for the whole app. load() brings back a saved login,
+  // and the router listens to it to follow login and logout.
+  final auth = AuthProvider()..load();
   runApp(
-    // One AuthProvider for the whole app. load() brings back a saved login.
-    ChangeNotifierProvider(
-      create: (_) => AuthProvider()..load(),
-      child: const GrowYourGardenApp(),
+    ChangeNotifierProvider.value(
+      value: auth,
+      child: GrowYourGardenApp(router: createAppRouter(auth: auth)),
     ),
   );
 }
 
 class GrowYourGardenApp extends StatelessWidget {
-  const GrowYourGardenApp({super.key});
+  const GrowYourGardenApp({super.key, this.router});
+
+  /// Tests can start the app without a session; the app itself passes one.
+  final GoRouter? router;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +29,7 @@ class GrowYourGardenApp extends StatelessWidget {
       title: 'Grow Your Garden',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      routerConfig: appRouter,
+      routerConfig: router ?? appRouter,
     );
   }
 }

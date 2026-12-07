@@ -10,8 +10,18 @@ import '../screens/register_page.dart';
 import 'routes.dart';
 import '../widgets/app_shell.dart';
 
-final appRouter = GoRouter(
+/// The app's routes. Pass the AuthProvider so the router follows the session:
+/// someone who logs in leaves the login and register pages for the You tab.
+/// Guests can browse every tab, so nothing else is blocked.
+GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
   initialLocation: '/garden',
+  refreshListenable: auth,
+  redirect: (context, state) {
+    final onAuthPage = state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.register;
+    if (auth != null && auth.isLoggedIn && onAuthPage) return AppRoutes.you;
+    return null;
+  },
   routes: [
     GoRoute(
       path: AppRoutes.login,
@@ -72,3 +82,5 @@ final appRouter = GoRouter(
     ),
   ],
 );
+
+final appRouter = createAppRouter();
