@@ -20,19 +20,24 @@ class CommunityService {
     if (token != null) 'Authorization': 'Token $token',
   };
 
-  Future<List<Question>> getQuestions() async {
-    final response = await _get('/community/api/v1/questions/');
+  Future<List<Question>> getQuestions({String query = ''}) async {
+    final response = await _get('/community/api/v1/questions/', {
+      if (query.isNotEmpty) 'q': query,
+    });
+
     final data = jsonDecode(response.body) as List;
     return data
         .map((item) => Question.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
-  Future<http.Response> _get(String path) async {
+  Future<http.Response> _get(String path, [Map<String, String>? query]) async {
+    final uri = Uri.parse('${EventService.baseUrl}$path')
+        .replace(queryParameters: query);
     final http.Response response;
     try {
       response = await _client
-          .get(Uri.parse('${EventService.baseUrl}$path'), headers: _headers)
+          .get(uri, headers: _headers)
           .timeout(const Duration(seconds: 15));
     } on TimeoutException {
       throw ApiException(

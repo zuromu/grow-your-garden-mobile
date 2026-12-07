@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -41,17 +43,47 @@ class _CommunityPageState extends State<CommunityPage> {
   QuestionSort _sort = QuestionSort.latest;
   late Future<List<Question>> _future;
 
+  final _searchController = TextEditingController();
+  Timer? _searchTimer;
+  String _query = '';
+
   @override
   void initState() {
     super.initState();
     _future = _fetch();
   }
 
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<List<Question>> _fetch() =>
       CommunityService(token: context.read<AuthProvider>().token)
-          .getQuestions();
+          .getQuestions(query: _query);
 
-  void _reload() => setState(() => _future = _fetch());
+  void _onSearchChanged(String text) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(const Duration(milliseconds: 300), () {
+      _query = text.trim();
+      _reload();
+    });
+  }
+
+  void _clearSearch() {
+    _searchTimer?.cancel();
+    _searchController.clear();
+    _query = '';
+    _reload();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _fetch();
+    });
+  }
 
   // Placeholder: the ask-a-question flow arrives in step 6
   void _ask() {}
@@ -105,6 +137,24 @@ class _CommunityPageState extends State<CommunityPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search questions or plants...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: AppColors.brandTint,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Wrap(
               spacing: 8,
               children: [
@@ -149,6 +199,18 @@ class _CommunityPageState extends State<CommunityPage> {
 
                 final data = snapshot.data!;
                 if (data.isEmpty) {
+                  if (_query.isNotEmpty) {
+                    return _message(
+                      MessageBox(
+                        icon: Icons.search,
+                        title: 'No questions found',
+                        message:
+                            'No questions match "$_query". Try another word or plant name.',
+                        buttonLabel: 'Clear search',
+                        onPressed: _clearSearch,
+                      ),
+                    );
+                  }
                   return _message(
                     MessageBox(
                       icon: Icons.forum_outlined,
