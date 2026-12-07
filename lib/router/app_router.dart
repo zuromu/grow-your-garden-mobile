@@ -6,6 +6,7 @@ import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
 import '../screens/garden_page.dart';
 import '../screens/login_page.dart';
+import '../screens/profile_page.dart';
 import '../screens/register_page.dart';
 import '../screens/settings_page.dart';
 import 'routes.dart';
@@ -75,11 +76,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
           ),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/you',
-            builder: (context, state) =>
-                const ComingSoonPage(title: 'You', icon: Icons.person),
-          ),
+          GoRoute(path: AppRoutes.you, builder: (context, state) => const ProfilePage()),
         ]),
       ],
     ),
