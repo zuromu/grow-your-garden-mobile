@@ -1,9 +1,17 @@
 import 'package:material_ui/material_ui.dart';
-
-import 'screens/garden_page.dart';
+import 'router/app_router.dart';
+import 'theme/app_theme.dart';
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
 
 void main() {
-  runApp(const GrowYourGardenApp());
+  runApp(
+    // One AuthProvider for the whole app. load() brings back a saved login.
+    ChangeNotifierProvider(
+      create: (_) => AuthProvider()..load(),
+      child: const GrowYourGardenApp(),
+    ),
+  );
 }
 
 class GrowYourGardenApp extends StatelessWidget {
@@ -11,59 +19,11 @@ class GrowYourGardenApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Grow Your Garden',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF287A49)),
-        scaffoldBackgroundColor: const Color(0xFFFFFCF7),
-        useMaterial3: true,
-      ),
-      initialRoute: '/garden',
-      routes: {
-        '/': (context) => const HomePage(),
-        '/garden': (context) => const GardenPage(),
-      },
-    );
-  }
-}
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Grow Your Garden')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.spa_outlined,
-                size: 72,
-                color: Color(0xFF287A49),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Welcome to Grow Your Garden!',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pushNamed(context, '/garden');
-                },
-                icon: const Icon(Icons.spa),
-                label: const Text('Explore Garden'),
-              ),
-            ],
-          ),
-        ),
-      ),
+      theme: buildAppTheme(),
+      routerConfig: appRouter,
     );
   }
 }

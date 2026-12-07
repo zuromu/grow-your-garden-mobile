@@ -1,0 +1,81 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Colors from the Figma Mobile Kit. Use these instead of hex codes
+/// so every module looks the same.
+class AppColors {
+  static const brand = Color(0xFF17653B);
+  static const page = Color(0xFFEEF0EA);
+  static const brandSoft = Color(0xFFBEFFB8);
+  static const brandTint = Color(0xFFE8F7DF);
+  static const surface = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF17241B);
+  static const inkSoft = Color(0xFF536057);
+  static const line = Color(0xFFC1C8C1);
+  static const danger = Color(0xFFE65E68);
+}
+
+/// Fonts from the Figma Mobile Kit. The font files live in assets/fonts (see pubspec.yaml).
+/// Until they are there Flutter falls back to its default font, so nothing breaks.
+const titleFont = 'DMSerifDisplay';
+const bodyFont = 'NunitoSans';
+
+ThemeData buildAppTheme() {
+  final base = ThemeData(useMaterial3: true, fontFamily: bodyFont);
+  return base.copyWith(
+    textTheme: base.textTheme.copyWith(
+      headlineMedium: const TextStyle(fontFamily: titleFont, fontSize: 32, height: 1.2, color: AppColors.ink),
+      titleLarge: const TextStyle(fontFamily: titleFont, fontSize: 24, height: 1.25, color: AppColors.ink),
+      titleMedium: const TextStyle(fontFamily: titleFont, fontSize: 20, height: 1.3, color: AppColors.ink),
+    ),
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.brand,
+      primary: AppColors.brand,
+      surface: AppColors.surface,
+      error: AppColors.danger,
+    ),
+    scaffoldBackgroundColor: AppColors.page,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.page,
+      foregroundColor: AppColors.ink,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontFamily: titleFont, fontSize: 32, color: AppColors.ink),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: AppColors.brandSoft,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+            fontFamily: bodyFont,
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
+            color: AppColors.ink,
+          )),
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.line),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(shape: const StadiumBorder()),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.surface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.line),
+      ),
+    ),
+  );
+}
