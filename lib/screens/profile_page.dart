@@ -46,7 +46,10 @@ class ProfilePage extends StatelessWidget {
     if (profile != null) {
       return RefreshIndicator(
         onRefresh: profiles.load,
-        child: ProfileView(profile: profile),
+        child: ProfileView(
+          profile: profile,
+          onEdit: () => context.push(AppRoutes.editProfile),
+        ),
       );
     }
     if (profiles.status == ProfileStatus.error) {

@@ -1,3 +1,13 @@
+/// The growing styles the website offers, in the same words the API accepts.
+const growingStyles = [
+  'Balcony garden',
+  'Backyard garden',
+  'Rooftop garden',
+  'Indoor plants',
+  'Community garden',
+  'Hydroponics',
+];
+
 /// A plant picked as the favorite, like {"id": 3, "name": "Cherry Tomato", "slug": "cherry-tomato"}.
 class PlantRef {
   const PlantRef({required this.id, required this.name, required this.slug});

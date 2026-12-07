@@ -37,6 +37,11 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (loggedIn) ...[
+            const _SectionLabel('ACCOUNT'),
+            _Row(icon: Icons.edit_outlined, label: 'Edit profile', onTap: () => context.push(AppRoutes.editProfile)),
+            const SizedBox(height: 8),
+          ],
           const _SectionLabel('ABOUT'),
           const _Row(icon: Icons.info_outline, label: 'About Grow Your Garden'),
           if (loggedIn) ...[

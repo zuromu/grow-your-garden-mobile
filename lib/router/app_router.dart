@@ -2,8 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
+import '../screens/edit_profile_page.dart';
 import '../screens/garden_page.dart';
 import '../screens/login_page.dart';
 import '../screens/profile_page.dart';
@@ -55,6 +57,15 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
     GoRoute(
       path: AppRoutes.profilePattern,
       builder: (context, state) => PublicProfilePage(username: state.pathParameters['username']!),
+    ),
+    GoRoute(
+      path: AppRoutes.editProfile,
+      builder: (context, state) {
+        final profile = context.read<ProfileProvider>().profile;
+        // Opened with no profile loaded (a reload on web, say): back to the You tab.
+        if (profile == null) return const ProfilePage();
+        return EditProfilePage(profile: profile);
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
