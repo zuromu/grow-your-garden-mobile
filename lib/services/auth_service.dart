@@ -75,6 +75,13 @@ class AuthService {
     return AuthResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
+  /// POST /api/logout/ revokes the token on the server. A 401 means it was
+  /// already revoked, which is the result we wanted anyway.
+  Future<void> logout() async {
+    final response = await _send(() => client.post(uri('/api/logout/'), headers: headers));
+    if (response.statusCode != 204 && response.statusCode != 401) throw _errorFrom(response);
+  }
+
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
       return await request();

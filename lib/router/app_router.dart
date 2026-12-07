@@ -7,6 +7,7 @@ import '../screens/events_page.dart';
 import '../screens/garden_page.dart';
 import '../screens/login_page.dart';
 import '../screens/register_page.dart';
+import '../screens/settings_page.dart';
 import 'routes.dart';
 import '../widgets/app_shell.dart';
 
@@ -26,6 +27,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
     GoRoute(
       path: AppRoutes.login,
       builder: (context, state) => LoginPage(
+        initialMessage: state.extra is String ? state.extra as String : null,
         onLogin: (username, password) async {
           await context.read<AuthProvider>().login(username, password);
           if (context.mounted) context.go(AppRoutes.you);
@@ -47,6 +49,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
         },
       ),
     ),
+    GoRoute(path: AppRoutes.settings, builder: (context, state) => const SettingsPage()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),

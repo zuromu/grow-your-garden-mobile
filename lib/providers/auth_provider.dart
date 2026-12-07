@@ -62,7 +62,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Logs out: tells the server to revoke the token, then forgets it on this
+  /// phone. If the server cannot be reached the phone still logs out.
   Future<void> logout() async {
+    final token = _token;
+    if (token != null) {
+      try {
+        await AuthService(client: _client, token: token).logout();
+      } catch (_) {
+        // Offline or server error: the local logout below still happens.
+      }
+    }
     _token = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);

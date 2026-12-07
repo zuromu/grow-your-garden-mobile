@@ -13,6 +13,7 @@ void main() {
   test('login saves the token and logout clears it', () async {
     final auth = AuthProvider(
       client: MockClient((request) async {
+        if (request.url.path == '/api/logout/') return http.Response('', 204);
         expect(request.url.path, '/api/login/');
         return http.Response(jsonEncode({'token': 'abc123', 'user': {}}), 200);
       }),
