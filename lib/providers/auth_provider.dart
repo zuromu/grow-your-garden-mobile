@@ -1,10 +1,8 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/event_service.dart';
+import '../services/auth_service.dart';
 
 /// Holds the login token for the whole app.
 /// Pages read it with `context.watch<AuthProvider>()` or `context.read<AuthProvider>()`.
@@ -25,24 +23,36 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Logs in with Django's POST /api/token/. Throws ApiException on failure.
+  /// Logs in with Django's POST /api/login/. Throws ApiException with the
+  /// server's sentence ("Wrong username or password. Please try again.").
   Future<void> login(String username, String password) async {
-    final http.Response response;
-    try {
-      response = await _client.post(
-        Uri.parse('${EventService.baseUrl}/api/token/'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'username': username, 'password': password}),
-      );
-    } catch (_) {
-      throw ApiException('Could not reach the server. Check your connection.');
-    }
-    if (response.statusCode != 200) {
-      throw ApiException('Wrong username or password.', statusCode: response.statusCode);
-    }
-    _token = (jsonDecode(response.body) as Map<String, dynamic>)['token'] as String;
+    final result = await AuthService(client: _client).login(username, password);
+    await _saveToken(result.token);
+  }
+
+  /// Creates an account with POST /api/register/ and logs in with its token.
+  /// Throws ApiException; fieldErrors holds the message for each field.
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+    required String confirmPassword,
+    required bool agreed,
+  }) async {
+    final result = await AuthService(client: _client).register(
+      username: username,
+      email: email,
+      password: password,
+      confirmPassword: confirmPassword,
+      agreed: agreed,
+    );
+    await _saveToken(result.token);
+  }
+
+  Future<void> _saveToken(String token) async {
+    _token = token;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, _token!);
+    await prefs.setString(_tokenKey, token);
     notifyListeners();
   }
 

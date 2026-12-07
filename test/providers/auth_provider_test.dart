@@ -13,8 +13,8 @@ void main() {
   test('login saves the token and logout clears it', () async {
     final auth = AuthProvider(
       client: MockClient((request) async {
-        expect(request.url.path, '/api/token/');
-        return http.Response(jsonEncode({'token': 'abc123'}), 200);
+        expect(request.url.path, '/api/login/');
+        return http.Response(jsonEncode({'token': 'abc123', 'user': {}}), 200);
       }),
     );
 
@@ -36,7 +36,7 @@ void main() {
   test('wrong password throws and stays logged out', () async {
     final auth = AuthProvider(
       client: MockClient((request) async => http.Response(
-            jsonEncode({'non_field_errors': ['Unable to log in with provided credentials.']}),
+            jsonEncode({'non_field_errors': ['Wrong username or password. Please try again.']}),
             400,
           )),
     );
