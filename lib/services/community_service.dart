@@ -6,7 +6,16 @@ import 'package:http/http.dart' as http;
 import '../models/question.dart';
 import 'event_service.dart'; // for ApiException and baseUrl
 
-/// What the vote endpoint answers: the new state and the real count
+/// A plant the user can pick for a question. (Not the same as PlantChoice in
+/// event_service.dart, which has a slug instead of an id.)
+class CommunityPlant {
+  const CommunityPlant(this.id, this.name);
+
+  final int id;
+  final String name;
+}
+
+/// What the vote endpoint answers: the new state and the real count.
 class VoteResult {
   const VoteResult({required this.voted, required this.voteCount});
 
@@ -37,13 +46,42 @@ class CommunityService {
         headers: _headers,
       ),
     );
-
     final data = jsonDecode(response.body) as List;
     return data
         .map((item) => Question.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
+  /// The plants for the picker in the ask form. No login needed.
+  Future<List<CommunityPlant>> getPlants() async {
+    final response = await _send(
+      () => _client.get(_uri('/community/api/v1/plants/'), headers: _headers),
+    );
+    final data = jsonDecode(response.body) as List;
+    return data
+        .map(
+          (item) => CommunityPlant(item['id'] as int, item['name'] as String),
+        )
+        .toList();
+  }
+
+  /// Posts a new question. plantId is null when no plant is picked.
+  Future<Question> createQuestion({
+    required String title,
+    required String body,
+    int? plantId,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _uri('/community/api/v1/questions/'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'title': title, 'body': body, 'plant': plantId}),
+      ),
+    );
+    return Question.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  /// Toggles the vote: votes if you haven't, removes it if you have.
   Future<VoteResult> voteQuestion(int id) async {
     final response = await _send(
       () => _client.post(
@@ -51,7 +89,6 @@ class CommunityService {
         headers: _headers,
       ),
     );
-
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     return VoteResult(
       voted: data['voted'] as bool,
@@ -62,6 +99,7 @@ class CommunityService {
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('${EventService.baseUrl}$path').replace(queryParameters: query);
 
+  // One place for timeouts and errors, so every request behaves the same
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     final http.Response response;
     try {
@@ -80,9 +118,35 @@ class CommunityService {
     if (code == 401 || code == 403) {
       throw ApiException('Please log in first.', statusCode: code);
     }
+    if (code == 400) {
+      throw ApiException(
+        'Please check the form.',
+        statusCode: code,
+        fieldErrors: _fieldErrors(response.body),
+      );
+    }
     throw ApiException(
       'Something went wrong on the server. Try again.',
       statusCode: code,
     );
+  }
+
+  // DRF answers a bad form with {"title": ["This field may not be blank."]}.
+  // We keep the first message per field, so the form can show it under that field.
+  Map<String, String> _fieldErrors(String body) {
+    final errors = <String, String>{};
+    try {
+      final data = jsonDecode(body);
+      if (data is Map) {
+        data.forEach((key, value) {
+          if (value is List && value.isNotEmpty) {
+            errors[key as String] = value.first.toString();
+          }
+        });
+      }
+    } on FormatException {
+      // Not JSON, so no field errors
+    }
+    return errors;
   }
 }
