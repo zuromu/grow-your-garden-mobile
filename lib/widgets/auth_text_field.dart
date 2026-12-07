@@ -25,7 +25,7 @@ class AuthTextField extends StatelessWidget {
   final TextEditingController controller;
   final String? hint;
   final String? helper;
-  // Error from the server. A validator error wins over it.
+  // Error from the server, shown under the field. A validator error wins over it.
   final String? errorText;
   final bool obscureText;
   final TextInputType? keyboardType;
@@ -50,13 +50,14 @@ class AuthTextField extends StatelessWidget {
           autofillHints: autofillHints,
           onChanged: onChanged,
           onFieldSubmitted: onSubmitted,
-          validator: validator ?? (errorText == null ? null : (_) => errorText),
+          validator: validator,
           style: const TextStyle(fontSize: 16, color: AppColors.ink),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: AppColors.inkSoft),
             helperText: helper,
             helperMaxLines: 2,
+            errorText: errorText,
             errorMaxLines: 3,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             errorStyle: const TextStyle(color: AppColors.danger, fontSize: 14),

@@ -4,6 +4,7 @@ import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
 import '../screens/garden_page.dart';
 import '../screens/login_page.dart';
+import '../screens/register_page.dart';
 import 'routes.dart';
 import '../widgets/app_shell.dart';
 
@@ -11,6 +12,7 @@ final appRouter = GoRouter(
   initialLocation: '/garden',
   routes: [
     GoRoute(path: AppRoutes.login, builder: (context, state) => const LoginPage()),
+    GoRoute(path: AppRoutes.register, builder: (context, state) => const RegisterPage()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
