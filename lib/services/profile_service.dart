@@ -1,0 +1,56 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../models/profile.dart';
+import 'api_errors.dart';
+import 'event_service.dart';
+
+/// Talks to /api/profile/ in the Django repo.
+class ProfileService {
+  ProfileService({http.Client? client, this.token}) : client = client ?? http.Client();
+
+  final http.Client client;
+  // Login token, null when logged out
+  final String? token;
+
+  Map<String, String> get headers => {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      };
+
+  Uri uri(String path) => Uri.parse('${EventService.baseUrl}$path');
+
+  /// GET /api/profile/ is my own profile and needs the token.
+  Future<Profile> getMyProfile() => _get('/api/profile/');
+
+  /// GET /api/profile/<username>/ is public. A 404 means the gardener is gone.
+  Future<Profile> getProfile(String username) =>
+      _get('/api/profile/${Uri.encodeComponent(username)}/');
+
+  /// PATCH /api/profile/ changes only the fields sent, like
+  /// {"bio": "...", "growing_style": "Balcony garden"}. Field errors arrive in
+  /// ApiException.fieldErrors under the same names.
+  Future<Profile> updateProfile(Map<String, dynamic> changes) async {
+    final response = await _send(
+      () => client.patch(uri('/api/profile/'), headers: headers, body: jsonEncode(changes)),
+    );
+    if (response.statusCode != 200) throw apiErrorFrom(response);
+    return Profile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<Profile> _get(String path) async {
+    final response = await _send(() => client.get(uri(path), headers: headers));
+    if (response.statusCode != 200) throw apiErrorFrom(response);
+    return Profile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      return await request();
+    } catch (_) {
+      throw ApiException('Could not reach the server. Check your connection.');
+    }
+  }
+}

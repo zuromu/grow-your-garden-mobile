@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../models/profile.dart';
 import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../router/routes.dart';
 import '../services/event_service.dart';
 import '../theme/app_theme.dart';
@@ -17,6 +18,11 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final profiles = context.watch<ProfileProvider>();
+    // First visit after logging in: fetch the profile once the frame is built.
+    if (auth.isLoggedIn && profiles.status == ProfileStatus.idle) {
+      Future.microtask(profiles.load);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('You'),
@@ -29,17 +35,53 @@ class ProfilePage extends StatelessWidget {
             ),
         ],
       ),
-      body: !auth.isReady
-          ? const ProfileSkeleton()
-          : !auth.isLoggedIn
-              ? const GuestProfile()
-              // The real profile arrives with the profile API in the next commit.
-              : ProfileView(profile: _placeholder),
+      body: _body(context, auth, profiles),
     );
+  }
+
+  Widget _body(BuildContext context, AuthProvider auth, ProfileProvider profiles) {
+    if (!auth.isReady) return const ProfileSkeleton();
+    if (!auth.isLoggedIn) return const GuestProfile();
+    final profile = profiles.profile;
+    if (profile != null) {
+      return RefreshIndicator(
+        onRefresh: profiles.load,
+        child: ProfileView(profile: profile),
+      );
+    }
+    if (profiles.status == ProfileStatus.error) {
+      return ProfileError(message: profiles.error ?? 'Something went wrong.', onRetry: profiles.load);
+    }
+    return const ProfileSkeleton();
   }
 }
 
-const _placeholder = Profile(username: 'you', displayName: 'You');
+/// One plain sentence and a Try again button.
+class ProfileError extends StatelessWidget {
+  const ProfileError({super.key, required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 48, color: AppColors.inkSoft),
+            const SizedBox(height: 16),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: AppColors.ink)),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// What a guest sees on the You tab.
 class GuestProfile extends StatelessWidget {

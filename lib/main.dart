@@ -4,14 +4,18 @@ import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/profile_provider.dart';
 
 void main() {
   // One AuthProvider for the whole app. load() brings back a saved login,
   // and the router listens to it to follow login and logout.
   final auth = AuthProvider()..load();
   runApp(
-    ChangeNotifierProvider.value(
-      value: auth,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider(create: (_) => ProfileProvider(auth: auth)),
+      ],
       child: GrowYourGardenApp(router: createAppRouter(auth: auth)),
     ),
   );

@@ -7,4 +7,8 @@ class AppRoutes {
   static const register = '/register';
   static const you = '/you';
   static const settings = '/settings';
+  static const profilePattern = '/profile/:username';
+
+  /// Another gardener's profile.
+  static String profile(String username) => '/profile/${Uri.encodeComponent(username)}';
 }

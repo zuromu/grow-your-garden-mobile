@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'api_errors.dart';
 import 'event_service.dart';
 
 /// What login and register send back: the token and the signed in user's profile.
@@ -44,7 +45,7 @@ class AuthService {
         body: jsonEncode({'username': username, 'password': password}),
       ),
     );
-    if (response.statusCode != 200) throw _errorFrom(response);
+    if (response.statusCode != 200) throw apiErrorFrom(response);
     return AuthResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
@@ -71,7 +72,7 @@ class AuthService {
         }),
       ),
     );
-    if (response.statusCode != 201) throw _errorFrom(response);
+    if (response.statusCode != 201) throw apiErrorFrom(response);
     return AuthResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
@@ -79,7 +80,7 @@ class AuthService {
   /// already revoked, which is the result we wanted anyway.
   Future<void> logout() async {
     final response = await _send(() => client.post(uri('/api/logout/'), headers: headers));
-    if (response.statusCode != 204 && response.statusCode != 401) throw _errorFrom(response);
+    if (response.statusCode != 204 && response.statusCode != 401) throw apiErrorFrom(response);
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
@@ -88,46 +89,5 @@ class AuthService {
     } catch (_) {
       throw ApiException('Could not reach the server. Check your connection.');
     }
-  }
-
-  /// Turns a Django error body into an ApiException. Field errors look like
-  /// {"username": ["That username is taken."]}, and form wide errors like
-  /// {"non_field_errors": ["Wrong username or password."]} or {"detail": "..."}.
-  ApiException _errorFrom(http.Response response) {
-    final status = response.statusCode;
-    Object? body;
-    try {
-      body = jsonDecode(response.body);
-    } catch (_) {
-      body = null;
-    }
-    if (body is Map<String, dynamic>) {
-      final fields = <String, String>{};
-      String? general;
-      body.forEach((key, value) {
-        final message = _firstMessage(value);
-        if (message == null) return;
-        if (key == 'non_field_errors' || key == 'detail') {
-          general ??= message;
-        } else {
-          fields[key] = message;
-        }
-      });
-      if (general != null || fields.isNotEmpty) {
-        return ApiException(
-          general ?? fields.values.first,
-          statusCode: status,
-          fieldErrors: fields,
-        );
-      }
-    }
-    if (status == 429) return ApiException('Too many tries. Please wait a moment.', statusCode: status);
-    return ApiException('Something went wrong. Please try again.', statusCode: status);
-  }
-
-  String? _firstMessage(Object? value) {
-    if (value is String) return value;
-    if (value is List && value.isNotEmpty) return value.first.toString();
-    return null;
   }
 }
