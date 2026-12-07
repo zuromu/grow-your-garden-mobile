@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
+import '../screens/delete_account_page.dart';
 import '../screens/edit_profile_page.dart';
 import '../screens/favorite_plant_page.dart';
 import '../screens/garden_page.dart';
@@ -69,6 +70,20 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
       },
     ),
     GoRoute(path: AppRoutes.favoritePlant, builder: (context, state) => const FavoritePlantPage()),
+    GoRoute(
+      path: AppRoutes.deleteAccount,
+      builder: (context, state) => DeleteAccountPage(
+        onDelete: (password, confirmed) async {
+          await context.read<AuthProvider>().deleteAccount(password: password, confirmed: confirmed);
+          if (context.mounted) {
+            context.go(
+              AppRoutes.login,
+              extra: "Your account is gone. You're always welcome back in the garden.",
+            );
+          }
+        },
+      ),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),

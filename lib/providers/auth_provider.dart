@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/auth_service.dart';
+import '../services/profile_service.dart';
 
 /// Holds the login token for the whole app.
 /// Pages read it with `context.watch<AuthProvider>()` or `context.read<AuthProvider>()`.
@@ -73,6 +74,20 @@ class AuthProvider extends ChangeNotifier {
         // Offline or server error: the local logout below still happens.
       }
     }
+    await _forgetToken();
+  }
+
+  /// Deletes the account on the server, then forgets the token like a logout.
+  /// Throws ApiException; fieldErrors holds the message for password or confirm.
+  Future<void> deleteAccount({required String password, required bool confirmed}) async {
+    await ProfileService(client: _client, token: _token).deleteAccount(
+      password: password,
+      confirmed: confirmed,
+    );
+    await _forgetToken();
+  }
+
+  Future<void> _forgetToken() async {
     _token = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);

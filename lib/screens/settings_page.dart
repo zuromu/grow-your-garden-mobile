@@ -48,6 +48,12 @@ class SettingsPage extends StatelessWidget {
           if (loggedIn) ...[
             const SizedBox(height: 16),
             _Row(icon: Icons.logout, label: 'Log out', onTap: () => _confirmLogout(context)),
+            _Row(
+              icon: Icons.delete_outline,
+              label: 'Delete account',
+              color: AppColors.danger,
+              onTap: () => context.push(AppRoutes.deleteAccount),
+            ),
           ],
           const SizedBox(height: 24),
           const Center(
@@ -78,10 +84,11 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, this.onTap});
+  const _Row({required this.icon, required this.label, this.onTap, this.color = AppColors.brand});
 
   final IconData icon;
   final String label;
+  final Color color;
   final VoidCallback? onTap;
 
   @override
@@ -89,8 +96,8 @@ class _Row extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.brand),
-        title: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        leading: Icon(icon, color: color),
+        title: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color == AppColors.danger ? color : AppColors.ink)),
         trailing: onTap == null ? null : const Icon(Icons.chevron_right),
         onTap: onTap,
       ),

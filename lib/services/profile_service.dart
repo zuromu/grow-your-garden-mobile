@@ -40,6 +40,20 @@ class ProfileService {
     return Profile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
+  /// DELETE /api/profile/ deletes the account for good. The server wants the
+  /// password and confirm: true. Wrong password or an unticked box come back
+  /// in ApiException.fieldErrors as "password" and "confirm".
+  Future<void> deleteAccount({required String password, required bool confirmed}) async {
+    final response = await _send(
+      () => client.delete(
+        uri('/api/profile/'),
+        headers: headers,
+        body: jsonEncode({'password': password, 'confirm': confirmed}),
+      ),
+    );
+    if (response.statusCode != 204) throw apiErrorFrom(response);
+  }
+
   Future<Profile> _get(String path) async {
     final response = await _send(() => client.get(uri(path), headers: headers));
     if (response.statusCode != 200) throw apiErrorFrom(response);
