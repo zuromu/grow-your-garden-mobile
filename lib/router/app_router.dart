@@ -6,6 +6,7 @@ import '../providers/profile_provider.dart';
 import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
 import '../screens/edit_profile_page.dart';
+import '../screens/favorite_plant_page.dart';
 import '../screens/garden_page.dart';
 import '../screens/login_page.dart';
 import '../screens/profile_page.dart';
@@ -67,6 +68,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
         return EditProfilePage(profile: profile);
       },
     ),
+    GoRoute(path: AppRoutes.favoritePlant, builder: (context, state) => const FavoritePlantPage()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),

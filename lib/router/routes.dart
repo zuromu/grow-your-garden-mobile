@@ -8,6 +8,7 @@ class AppRoutes {
   static const you = '/you';
   static const settings = '/settings';
   static const editProfile = '/edit-profile';
+  static const favoritePlant = '/favorite-plant';
   static const profilePattern = '/profile/:username';
 
   /// Another gardener's profile.

@@ -40,6 +40,7 @@ class SettingsPage extends StatelessWidget {
           if (loggedIn) ...[
             const _SectionLabel('ACCOUNT'),
             _Row(icon: Icons.edit_outlined, label: 'Edit profile', onTap: () => context.push(AppRoutes.editProfile)),
+            _Row(icon: Icons.local_florist_outlined, label: 'Favorite plant', onTap: () => context.push(AppRoutes.favoritePlant)),
             const SizedBox(height: 8),
           ],
           const _SectionLabel('ABOUT'),

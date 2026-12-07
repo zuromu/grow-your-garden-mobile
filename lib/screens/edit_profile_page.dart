@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/profile.dart';
 import '../providers/profile_provider.dart';
+import '../router/routes.dart';
 import '../services/event_service.dart' show ApiException;
 import '../theme/app_theme.dart';
 import '../widgets/auth_text_field.dart';
@@ -201,7 +202,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 const SizedBox(height: 16),
                 _Labelled(
                   label: 'Favorite plant',
-                  child: _PlantRow(name: _initial.favoritePlant?.name),
+                  child: _PlantRow(
+                    name: context.watch<ProfileProvider>().profile?.favoritePlant?.name,
+                    onTap: () => context.push(AppRoutes.favoritePlant),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _Labelled(
@@ -292,11 +296,12 @@ class _Labelled extends StatelessWidget {
   }
 }
 
-/// The favorite plant, shown as a row. Picking one comes in the next commit.
+/// The favorite plant as a row. Tapping it opens the plant picker.
 class _PlantRow extends StatelessWidget {
-  const _PlantRow({required this.name});
+  const _PlantRow({required this.name, required this.onTap});
 
   final String? name;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +309,9 @@ class _PlantRow extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.local_florist_outlined, color: AppColors.brand),
-        title: Text(name ?? 'No favorite plant yet'),
+        title: Text(name ?? 'Choose a favorite plant'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
     );
   }
