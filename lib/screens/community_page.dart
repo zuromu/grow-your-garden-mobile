@@ -8,6 +8,8 @@ import '../providers/auth_provider.dart';
 import '../services/community_service.dart';
 import '../theme/app_theme.dart';
 import 'events_page.dart' show MessageBox;
+import '../services/event_service.dart' show ApiException;
+import 'event_detail_page.dart' show showLoginSheet;
 
 // Colors from the Figma that aren't in AppColors yet.
 const _tagPink = Color(0xFFF1B9BB);
@@ -39,18 +41,38 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> {
-  // The one piece of state on this page: which chip is selected.
   QuestionSort _sort = QuestionSort.latest;
-  late Future<List<Question>> _future;
+
+  // The page owns the list now, so one card can change after a vote
+  List<Question> _items = [];
+  bool _loading = true;
+  Object? _error;
 
   final _searchController = TextEditingController();
   Timer? _searchTimer;
   String _query = '';
 
+  // Counts requests, so an old slow answer can't overwrite a newer one
+  int _request = 0;
+  // Ids of questions whose vote request is still running
+  final _voting = <int>{};
+
+  String? _token;
+  bool _started = false;
+
+  CommunityService get _service =>
+      CommunityService(token: context.read<AuthProvider>().token);
+
+  // Runs once at the start, and again whenever the login token changes
   @override
-  void initState() {
-    super.initState();
-    _future = _fetch();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.watch<AuthProvider>().token;
+    if (!_started || token != _token) {
+      _started = true;
+      _token = token;
+      _load();
+    }
   }
 
   @override
@@ -60,15 +82,33 @@ class _CommunityPageState extends State<CommunityPage> {
     super.dispose();
   }
 
-  Future<List<Question>> _fetch() =>
-      CommunityService(token: context.read<AuthProvider>().token)
-          .getQuestions(query: _query);
+  Future<void> _load() async {
+    final request = ++_request;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await _service.getQuestions(query: _query);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _items = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
 
   void _onSearchChanged(String text) {
     _searchTimer?.cancel();
     _searchTimer = Timer(const Duration(milliseconds: 300), () {
       _query = text.trim();
-      _reload();
+      _load();
     });
   }
 
@@ -76,30 +116,56 @@ class _CommunityPageState extends State<CommunityPage> {
     _searchTimer?.cancel();
     _searchController.clear();
     _query = '';
-    _reload();
+    _load();
   }
 
-  void _reload() {
+  // Placeholder: the ask-a-question flow is 6b
+  void _ask() {}
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Swaps one question in the list for a new copy
+  void _replace(Question updated) {
     setState(() {
-      _future = _fetch();
+      _items = [for (final q in _items) q.id == updated.id ? updated : q];
     });
   }
 
-  // Placeholder: the ask-a-question flow arrives in step 6
-  void _ask() {}
+  Future<void> _vote(Question question) async {
+    // Guests never reach the server
+    if (context.read<AuthProvider>().token == null) {
+      showLoginSheet(context, 'Log in to vote');
+      return;
+    }
+    // A toggle cancels itself if sent twice, so ignore taps while one is running
+    if (!_voting.add(question.id)) return;
 
-  // RefreshIndicator wants a Future that finishes when loading is done
-  Future<void> _refresh() async {
-    _reload();
+    // Change the screen right away, then fix it with the server's answer
+    _replace(
+      question.copyWith(
+        isVoted: !question.isVoted,
+        voteCount: question.voteCount + (question.isVoted ? -1 : 1),
+      ),
+    );
     try {
-      await _future;
-    } catch (_) {
-      // The FutureBuilder shows the error, nothing to do here
+      final result = await _service.voteQuestion(question.id);
+      if (!mounted) return;
+      _replace(
+        question.copyWith(isVoted: result.voted, voteCount: result.voteCount),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      _replace(question); // undo
+      _toast(error.message);
+    } finally {
+      _voting.remove(question.id);
     }
   }
 
   List<Question> _sorted(List<Question> source) {
-    // Copy first, so sorting doesn't reorder the original list.
     final list = [...source];
     switch (_sort) {
       case QuestionSort.latest:
@@ -118,15 +184,71 @@ class _CommunityPageState extends State<CommunityPage> {
     return list;
   }
 
-  // Full-width, pull-to-refresh wrapper for the error and empty states
   Widget _message(MessageBox box) => RefreshIndicator(
-    onRefresh: _refresh,
+    onRefresh: _load,
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [box],
     ),
   );
+
+  // Loading, error, empty, or the cards
+  Widget _body() {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.brand),
+      );
+    }
+    if (_error != null) {
+      return _message(
+        MessageBox(
+          icon: Icons.close,
+          title: "Couldn't load questions",
+          message: _error.toString(),
+          buttonLabel: 'Try again',
+          onPressed: _load,
+        ),
+      );
+    }
+    if (_items.isEmpty) {
+      if (_query.isNotEmpty) {
+        return _message(
+          MessageBox(
+            icon: Icons.search,
+            title: 'No questions found',
+            message:
+                'No questions match "$_query". Try another word or plant name.',
+            buttonLabel: 'Clear search',
+            onPressed: _clearSearch,
+          ),
+        );
+      }
+      return _message(
+        MessageBox(
+          icon: Icons.forum_outlined,
+          title: 'No questions yet',
+          message:
+              'Be the first to ask the community something about your plants.',
+          buttonLabel: 'Ask a question',
+          onPressed: _ask,
+        ),
+      );
+    }
+    final questions = _sorted(_items);
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        itemCount: questions.length,
+        itemBuilder: (context, i) => QuestionCard(
+          question: questions[i],
+          onVote: () => _vote(questions[i]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,66 +298,7 @@ class _CommunityPageState extends State<CommunityPage> {
               ],
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Question>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.brand),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _message(
-                    MessageBox(
-                      icon: Icons.close,
-                      title: "Couldn't load questions",
-                      message: snapshot.error.toString(),
-                      buttonLabel: 'Try again',
-                      onPressed: _reload,
-                    ),
-                  );
-                }
-
-                final data = snapshot.data!;
-                if (data.isEmpty) {
-                  if (_query.isNotEmpty) {
-                    return _message(
-                      MessageBox(
-                        icon: Icons.search,
-                        title: 'No questions found',
-                        message:
-                            'No questions match "$_query". Try another word or plant name.',
-                        buttonLabel: 'Clear search',
-                        onPressed: _clearSearch,
-                      ),
-                    );
-                  }
-                  return _message(
-                    MessageBox(
-                      icon: Icons.forum_outlined,
-                      title: 'No questions yet',
-                      message: 'Be the first to ask the community something about your plants.',
-                      buttonLabel: 'Ask a question',
-                      onPressed: _ask,
-                    ),
-                  );
-                }
-
-                final questions = _sorted(data);
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                    itemCount: questions.length,
-                    itemBuilder: (context, i) =>
-                        QuestionCard(question: questions[i]),
-                  ),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _body()),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -250,9 +313,10 @@ class _CommunityPageState extends State<CommunityPage> {
 }
 
 class QuestionCard extends StatelessWidget {
-  const QuestionCard({super.key, required this.question});
+  const QuestionCard({super.key, required this.question, required this.onVote});
 
   final Question question;
+  final VoidCallback onVote;
 
   @override
   Widget build(BuildContext context) {
@@ -264,29 +328,33 @@ class QuestionCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Vote column
-            Container(
-              width: 44,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.page,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.arrow_upward,
-                    size: 18,
-                    color: AppColors.ink,
-                  ),
-                  Text(
-                    '${question.voteCount}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
+            // Vote column: tap to vote or remove your vote
+            InkWell(
+              onTap: onVote,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 44,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: question.isVoted ? AppColors.brand : AppColors.page,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.arrow_upward,
+                      size: 18,
+                      color: question.isVoted ? Colors.white : AppColors.ink,
                     ),
-                  ),
-                ],
+                    Text(
+                      '${question.voteCount}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: question.isVoted ? Colors.white : AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 12),
