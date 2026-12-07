@@ -39,7 +39,7 @@ class ProfileStats {
   final int badges;
 }
 
-/// A gardener's profile, from GET /api/profile/ and GET /api/profile/<username>/.
+/// A gardener's profile, from GET /api/profile/ and GET /api/profile/username/.
 class Profile {
   const Profile({
     required this.username,

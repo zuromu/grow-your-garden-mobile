@@ -10,8 +10,9 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_text_field.dart';
 
 const _imageLinkError = 'Please paste a full image link, starting with https://';
+const _saveFailedMessage = "Couldn't save your profile. Check the highlighted fields.";
 
-/// Edit profile: name, bio, location, growing style and pictures.
+/// Edit profile: pictures, name, bio, location, favorite plant and growing style.
 /// Only what changed is sent to the API.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key, required this.profile});
@@ -23,7 +24,6 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _bio;
   late final TextEditingController _location;
@@ -32,8 +32,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String _style;
   bool _removeBanner = false;
   bool _saving = false;
+  // Which link field is open: 'picture_url', 'banner_url' or null (closed).
+  String? _linkTarget;
   Map<String, String> _serverErrors = const {};
-  String? _formError;
+  Map<String, String> _linkErrors = const {};
 
   Profile get _initial => widget.profile;
   // With no display name the API sends the username, so the field starts empty.
@@ -99,19 +101,50 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return link.startsWith('https://') ? null : _imageLinkError;
   }
 
+  /// The link to preview: the typed one when valid, nothing when cleared,
+  /// otherwise the saved one.
+  String _previewUrl(TextEditingController controller, String saved) {
+    final typed = controller.text.trim();
+    if (typed.isEmpty) return '';
+    return typed.startsWith('https://') ? typed : saved;
+  }
+
+  void _openLink(String target) => setState(() => _linkTarget = target);
+
+  void _uploadPhoto() {
+    // TODO: pick an image (image_picker) and upload it once the API supports uploads.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Uploading photos is not available yet. Paste a link instead.')),
+    );
+  }
+
   Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    final linkErrors = <String, String>{
+      if (_linkValidator(_picture.text) != null) 'picture_url': _imageLinkError,
+      if (_linkValidator(_banner.text) != null) 'banner_url': _imageLinkError,
+    };
+    if (linkErrors.isNotEmpty) {
+      setState(() {
+        _linkErrors = linkErrors;
+        _linkTarget = linkErrors.containsKey('picture_url') ? 'picture_url' : 'banner_url';
+      });
+      messenger.showSnackBar(const SnackBar(content: Text(_saveFailedMessage)));
+      return;
+    }
+
     final changes = _changes();
     if (changes.isEmpty) {
       context.pop();
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     final profiles = context.read<ProfileProvider>();
     setState(() {
       _saving = true;
       _serverErrors = const {};
-      _formError = null;
+      _linkErrors = const {};
     });
     try {
       await profiles.update(changes);
@@ -125,10 +158,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
       setState(() {
         _saving = false;
         _serverErrors = error.fieldErrors;
-        _formError = error.fieldErrors.isEmpty
-            ? error.message
-            : "Couldn't save your profile. Check the highlighted fields.";
+        if (error.fieldErrors.containsKey('picture_url')) {
+          _linkTarget = 'picture_url';
+        } else if (error.fieldErrors.containsKey('banner_url')) {
+          _linkTarget = 'banner_url';
+        }
       });
+      messenger.showSnackBar(
+        SnackBar(content: Text(error.fieldErrors.isEmpty ? error.message : _saveFailedMessage)),
+      );
     }
   }
 
@@ -151,8 +189,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return leave == true;
   }
 
+  Widget _buildLinkField() {
+    final isPicture = _linkTarget == 'picture_url';
+    final key = _linkTarget!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: AuthTextField(
+        label: 'Image link',
+        controller: isPicture ? _picture : _banner,
+        hint: 'https://',
+        errorText: _linkErrors[key] ?? _serverErrors[key],
+        keyboardType: TextInputType.url,
+        onChanged: (_) => setState(() {
+          _linkErrors = Map.of(_linkErrors)..remove(key);
+          if (!isPicture) _removeBanner = false;
+        }),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pictureUrl = _previewUrl(_picture, _initial.profilePicture);
+    final bannerUrl = _removeBanner ? '' : _previewUrl(_banner, _initial.coverImage);
+
     return PopScope(
       // After a save _dirty is stale, so saving is allowed to leave too.
       canPop: !_dirty || _saving,
@@ -163,112 +223,159 @@ class _EditProfilePageState extends State<EditProfilePage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Edit profile')),
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Close',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          centerTitle: false,
+          titleSpacing: 0,
+          title: const Text(
+            'Edit profile',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+        ),
         body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                AuthTextField(
-                  label: 'Display name',
-                  controller: _name,
-                  helper: 'Shown instead of your username. Leave it empty to use your username.',
-                  errorText: _serverErrors['display_name'],
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 16),
-                _Labelled(
-                  label: 'Bio',
-                  child: TextFormField(
-                    controller: _bio,
-                    maxLength: 300,
-                    maxLines: 4,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      helperText: 'Up to 300 characters.',
-                      errorText: _serverErrors['bio'],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                AuthTextField(
-                  label: 'Location',
-                  controller: _location,
-                  hint: 'e.g. South Jakarta',
-                  errorText: _serverErrors['location'],
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 16),
-                _Labelled(
-                  label: 'Favorite plant',
-                  child: _PlantRow(
-                    name: context.watch<ProfileProvider>().profile?.favoritePlant?.name,
-                    onTap: () => context.push(AppRoutes.favoritePlant),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _Labelled(
-                  label: 'Growing style',
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final style in growingStyles)
-                        ChoiceChip(
-                          label: Text(style),
-                          selected: _style == style,
-                          onSelected: (_) => setState(() => _style = style),
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // Profile picture
+              Row(
+                children: [
+                  _Avatar(url: pictureUrl),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Profile picture',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
-                    ],
-                  ),
-                ),
-                if (_serverErrors['growing_style'] != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_serverErrors['growing_style']!, style: const TextStyle(fontSize: 14, color: AppColors.danger)),
-                ],
-                const SizedBox(height: 16),
-                AuthTextField(
-                  label: 'Profile picture link',
-                  controller: _picture,
-                  hint: 'https://',
-                  errorText: _serverErrors['picture_url'],
-                  keyboardType: TextInputType.url,
-                  validator: _linkValidator,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 16),
-                AuthTextField(
-                  label: 'Banner link',
-                  controller: _banner,
-                  hint: 'https://',
-                  errorText: _serverErrors['banner_url'],
-                  keyboardType: TextInputType.url,
-                  validator: _linkValidator,
-                  onChanged: (_) => setState(() => _removeBanner = false),
-                ),
-                if (_initial.coverImage.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => setState(() {
-                        _removeBanner = true;
-                        _banner.clear();
-                      }),
-                      child: const Text('Remove my banner'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 16,
+                          children: [
+                            _ActionLink(label: 'Upload a photo', onTap: _uploadPhoto),
+                            _ActionLink(label: 'Paste a link', onTap: () => _openLink('picture_url')),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 24),
-                if (_formError != null) ...[
-                  Text(_formError!, style: const TextStyle(fontSize: 14, color: AppColors.danger)),
-                  const SizedBox(height: 12),
                 ],
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: Text(_saving ? 'Saving...' : 'Save changes'),
+              ),
+              if (_linkTarget == 'picture_url') _buildLinkField(),
+              const SizedBox(height: 16),
+
+              // Banner
+              _Labelled(
+                label: 'Banner',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _BannerPreview(url: bannerUrl),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 16,
+                      children: [
+                        _ActionLink(label: 'Paste a link', onTap: () => _openLink('banner_url')),
+                        if (bannerUrl.isNotEmpty)
+                          _ActionLink(
+                            label: 'Remove my banner',
+                            color: AppColors.danger,
+                            onTap: () => setState(() {
+                              _removeBanner = true;
+                              _banner.clear();
+                              if (_linkTarget == 'banner_url') _linkTarget = null;
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
+              ),
+              if (_linkTarget == 'banner_url') _buildLinkField(),
+              const SizedBox(height: 16),
+
+              AuthTextField(
+                label: 'Display name',
+                controller: _name,
+                helper: 'Shown instead of your username. Leave it empty to use your username.',
+                errorText: _serverErrors['display_name'],
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 16),
+              _Labelled(
+                label: 'Bio',
+                child: TextFormField(
+                  controller: _bio,
+                  maxLength: 300,
+                  maxLines: 4,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    helperText: 'Up to 300 characters.',
+                    errorText: _serverErrors['bio'],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AuthTextField(
+                label: 'Location',
+                controller: _location,
+                hint: 'e.g. South Jakarta',
+                errorText: _serverErrors['location'],
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 16),
+              _Labelled(
+                label: 'Favorite plant',
+                child: _PlantRow(
+                  name: context.watch<ProfileProvider>().profile?.favoritePlant?.name,
+                  onTap: () => context.push(AppRoutes.favoritePlant),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _Labelled(
+                label: 'Growing style',
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final style in growingStyles)
+                      ChoiceChip(
+                        label: Text(style),
+                        selected: _style == style,
+                        onSelected: (_) => setState(() => _style = style),
+                      ),
+                  ],
+                ),
+              ),
+              if (_serverErrors['growing_style'] != null) ...[
+                const SizedBox(height: 8),
+                Text(_serverErrors['growing_style']!, style: const TextStyle(fontSize: 14, color: AppColors.danger)),
               ],
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+        // Pinned save bar, like the design.
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                child: Text(_saving ? 'Saving...' : 'Save changes'),
+              ),
             ),
           ),
         ),
@@ -292,6 +399,84 @@ class _Labelled extends StatelessWidget {
         const SizedBox(height: 8),
         child,
       ],
+    );
+  }
+}
+
+/// A small bold text link, like "Paste a link" in the design.
+class _ActionLink extends StatelessWidget {
+  const _ActionLink({required this.label, required this.onTap, this.color = AppColors.brand});
+
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 72.0;
+    final placeholder = Container(
+      width: size,
+      height: size,
+      color: Colors.black12,
+      child: const Icon(Icons.person_outline, size: 32, color: AppColors.ink),
+    );
+    return ClipOval(
+      child: url.isEmpty
+          ? placeholder
+          : Image.network(
+              url,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => placeholder,
+            ),
+    );
+  }
+}
+
+class _BannerPreview extends StatelessWidget {
+  const _BannerPreview({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    const height = 108.0;
+    final placeholder = Container(
+      height: height,
+      width: double.infinity,
+      color: Colors.black12,
+      alignment: Alignment.center,
+      child: const Icon(Icons.image_outlined, size: 32, color: AppColors.ink),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: url.isEmpty
+          ? placeholder
+          : Image.network(
+              url,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => placeholder,
+            ),
     );
   }
 }

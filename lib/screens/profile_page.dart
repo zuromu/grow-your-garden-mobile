@@ -11,6 +11,9 @@ import '../services/event_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/profile_avatar.dart';
 
+const _softGreen = Color(0xFFC3F5BA);
+const _streakYellow = Color(0xFFF4E4A6);
+
 /// The You tab. Guests get a log in prompt, gardeners get their profile.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -28,10 +31,14 @@ class ProfilePage extends StatelessWidget {
         title: const Text('You'),
         actions: [
           if (auth.isLoggedIn)
-            IconButton(
-              tooltip: 'Settings',
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => context.push(AppRoutes.settings),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.tune),
+                style: IconButton.styleFrom(backgroundColor: Colors.white),
+                onPressed: () => context.push(AppRoutes.settings),
+              ),
             ),
         ],
       ),
@@ -142,20 +149,20 @@ class ProfileSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          block(80, 80, radius: 40),
+          block(double.infinity, 130, radius: 16),
           const SizedBox(height: 16),
           block(160, 24),
           const SizedBox(height: 8),
           block(240, 16),
           const SizedBox(height: 24),
-          Row(children: [Expanded(child: block(double.infinity, 72, radius: 20)), const SizedBox(width: 12), Expanded(child: block(double.infinity, 72, radius: 20)), const SizedBox(width: 12), Expanded(child: block(double.infinity, 72, radius: 20))]),
+          block(double.infinity, 80, radius: 20),
         ],
       ),
     );
   }
 }
 
-/// A profile: header, numbers, and the Posts, Badges and About tabs.
+/// A profile: banner, numbers, and the Posts, Badges and About tabs.
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key, required this.profile, this.onEdit});
 
@@ -169,7 +176,10 @@ class ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<ProfileView> {
-  int _tab = 2;
+  int _tab = 0;
+
+  // TODO: read the streak from the API once the Profile model has it.
+  int get _dayStreak => 0;
 
   Future<void> _share() async {
     final link = '${EventService.baseUrl}/profile/${widget.profile.username}/';
@@ -192,24 +202,11 @@ class _ProfileViewState extends State<ProfileView> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            ProfileAvatar(profile: profile),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(profile.displayName, style: text.titleLarge),
-                  const SizedBox(height: 4),
-                  Text(meta, style: const TextStyle(fontSize: 14, color: AppColors.inkSoft)),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        _ProfileHeader(profile: profile),
+        Text(profile.displayName, style: text.titleLarge),
+        const SizedBox(height: 4),
+        Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft)),
+        const SizedBox(height: 8),
         Text(
           profile.bio.isEmpty
               ? (profile.isOwner ? 'Add a short bio so neighbors know what you grow.' : 'No bio yet.')
@@ -223,7 +220,11 @@ class _ProfileViewState extends State<ProfileView> {
               Expanded(
                 child: FilledButton(
                   onPressed: widget.onEdit,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    backgroundColor: _softGreen,
+                    foregroundColor: AppColors.brand,
+                  ),
                   child: const Text('Edit profile'),
                 ),
               ),
@@ -232,32 +233,39 @@ class _ProfileViewState extends State<ProfileView> {
             Expanded(
               child: OutlinedButton(
                 onPressed: _share,
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: AppColors.ink,
+                  side: const BorderSide(color: AppColors.ink, width: 1.5),
+                ),
                 child: const Text('Share profile'),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: _StatCard(value: profile.stats.posts, label: 'Posts')),
-            const SizedBox(width: 12),
-            Expanded(child: _StatCard(value: profile.stats.badges, label: 'Badges')),
-            const SizedBox(width: 12),
-            Expanded(child: _StatCard(value: profile.stats.appreciations, label: 'Likes')),
-          ],
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              children: [
+                Expanded(child: _Stat(value: profile.stats.posts, label: 'Posts')),
+                Expanded(child: _Stat(value: profile.stats.badges, label: 'Badges')),
+                Expanded(child: _Stat(value: _dayStreak, label: 'Day streak')),
+              ],
+            ),
+          ),
         ),
+        if (profile.isOwner) ...[
+          const SizedBox(height: 16),
+          _StreakCard(streak: _dayStreak),
+        ],
         const SizedBox(height: 16),
-        SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Posts')),
-            ButtonSegment(value: 1, label: Text('Badges')),
-            ButtonSegment(value: 2, label: Text('About')),
-          ],
-          selected: {_tab},
-          onSelectionChanged: (value) => setState(() => _tab = value.first),
+        _TabPills(
+          labels: const ['Posts', 'Badges', 'About'],
+          selected: _tab,
+          onChanged: (value) => setState(() => _tab = value),
         ),
         const SizedBox(height: 16),
         if (_tab == 0)
@@ -271,25 +279,180 @@ class _ProfileViewState extends State<ProfileView> {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.value, required this.label});
+/// Banner with the avatar overlapping its bottom left corner.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.profile});
+
+  final Profile profile;
+
+  static const _bannerHeight = 130.0;
+  static const _overlap = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = Container(
+      height: _bannerHeight,
+      width: double.infinity,
+      color: AppColors.brand.withValues(alpha: 0.15),
+    );
+    return Column(
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: profile.coverImage.isEmpty
+                  ? placeholder
+                  : Image.network(
+                      profile.coverImage,
+                      height: _bannerHeight,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => placeholder,
+                    ),
+            ),
+            Positioned(
+              left: 16,
+              bottom: -_overlap,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                ),
+                child: ProfileAvatar(profile: profile),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: _overlap + 12),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
 
   final int value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          children: [
-            Text('$value', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 14, color: AppColors.inkSoft)),
-          ],
-        ),
+    return Column(
+      children: [
+        Text('$value', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft)),
+      ],
+    );
+  }
+}
+
+/// Yellow card with the streak count and the week so far.
+class _StreakCard extends StatelessWidget {
+  const _StreakCard({required this.streak});
+
+  final int streak;
+
+  static const _days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final checked = streak.clamp(0, 7);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: _streakYellow, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('$streak', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 40)),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('day streak', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    SizedBox(height: 2),
+                    Text('Check in tomorrow to keep it going.', style: TextStyle(fontSize: 13, color: AppColors.ink)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.wb_sunny_outlined, color: AppColors.ink),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < _days.length; i++)
+                Column(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < checked ? AppColors.brand : Colors.white,
+                      ),
+                      child: i < checked ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_days[i], style: const TextStyle(fontSize: 12, color: AppColors.ink)),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Light green pill with a white pill under the selected tab.
+class _TabPills extends StatelessWidget {
+  const _TabPills({required this.labels, required this.selected, required this.onChanged});
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.brand.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == selected ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    labels[i],
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: i == selected ? FontWeight.w800 : FontWeight.w500,
+                      color: i == selected ? AppColors.ink : AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

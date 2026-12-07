@@ -25,7 +25,7 @@ class ProfileService {
   /// GET /api/profile/ is my own profile and needs the token.
   Future<Profile> getMyProfile() => _get('/api/profile/');
 
-  /// GET /api/profile/<username>/ is public. A 404 means the gardener is gone.
+  /// GET /api/profile/username/ is public. A 404 means the gardener is gone.
   Future<Profile> getProfile(String username) =>
       _get('/api/profile/${Uri.encodeComponent(username)}/');
 

@@ -11,9 +11,7 @@ enum ProfileStatus { idle, loading, ready, error }
 /// The signed in gardener's own profile, for the You tab and Edit profile.
 /// It empties itself when the person logs out.
 class ProfileProvider extends ChangeNotifier {
-  ProfileProvider({required AuthProvider auth, http.Client? client})
-      : _auth = auth,
-        _client = client {
+  ProfileProvider({required this._auth, this._client}) {
     _auth.addListener(_onAuthChanged);
   }
 
