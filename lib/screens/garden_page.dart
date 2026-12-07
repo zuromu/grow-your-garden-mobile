@@ -1,564 +1,1030 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
 import '../services/garden_service.dart';
+import '../theme/app_theme.dart';
 
-const gardenGreen = Color(0xFF287A49);
-const gardenLight = Color(0xFFE5F4E8);
-const gardenBackground = Color(0xFFFFFCF7);
-const gardenInk = Color(0xFF17241B);
+const _filterNames = {
+  'all': 'All',
+  'vegetables': 'Vegetables',
+  'herbs': 'Herbs',
+  'flowers': 'Flowers',
+  'comments': 'Popular',
+  'mine': 'My posts',
+};
 
 class GardenPage extends StatefulWidget {
   const GardenPage({super.key});
-
   @override
   State<GardenPage> createState() => _GardenPageState();
 }
 
 class _GardenPageState extends State<GardenPage> {
-  String selectedFilter = 'all';
-  bool loading = true;
-  String? error;
+  String _filter = 'all';
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _posts = [];
+  Map<String, dynamic> _overview = {};
 
-  List<Map<String, dynamic>> posts = [];
-  Map<String, dynamic> overview = {};
-
-  final filters = const {
-    'all': 'All plants',
-    'vegetables': 'Vegetables',
-    'herbs': 'Herbs',
-    'flowers': 'Flowers',
-    'mine': 'My posts',
-  };
+  GardenService get _api =>
+      GardenService(token: context.read<AuthProvider>().token);
+  bool get _loggedIn => context.read<AuthProvider>().isLoggedIn;
 
   @override
   void initState() {
     super.initState();
-    loadGarden();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
-  Future<void> loadGarden() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
+  void _message(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
 
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final results = await Future.wait([
-        GardenService.getPosts(selectedFilter),
-        GardenService.getOverview(),
+      final results = await Future.wait<dynamic>([
+        _api.getPosts(_filter),
+        _api.getOverview(),
       ]);
-
       if (!mounted) return;
-
       setState(() {
-        posts = results[0] as List<Map<String, dynamic>>;
-        overview = results[1] as Map<String, dynamic>;
-        loading = false;
+        _posts = results[0] as List<Map<String, dynamic>>;
+        _overview = results[1] as Map<String, dynamic>;
       });
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> changeFilter(String filter) async {
-    setState(() {
-      selectedFilter = filter;
-      loading = true;
-      error = null;
-    });
+  Future<void> _filterTo(String filter) async {
+    setState(() => _filter = filter);
+    await _refresh();
+  }
 
-    try {
-      final result = await GardenService.getPosts(filter);
-
-      if (!mounted) return;
-
-      setState(() {
-        posts = result;
-        loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        error = e.toString();
-        loading = false;
-      });
+  void _requireLogin(String action, VoidCallback continuation) {
+    if (!_loggedIn) {
+      _loginSheet(action);
+    } else {
+      continuation();
     }
   }
 
-  void showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature will be added soon'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  Widget sectionTitle(String title, {String? subtitle}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w800,
-            color: gardenInk,
+  void _loginSheet(String action) {
+    final username = TextEditingController();
+    final password = TextEditingController();
+    bool busy = false;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, update) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8,
+            20,
+            24 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.spa_outlined, color: AppColors.brand, size: 35),
+              const SizedBox(height: 10),
+              Text(
+                'Log in to $action',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: username,
+                decoration: const InputDecoration(labelText: 'Username'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        update(() => busy = true);
+                        try {
+                          await sheetContext.read<AuthProvider>().login(
+                            username.text.trim(),
+                            password.text,
+                          );
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                          await _refresh();
+                        } catch (e) {
+                          _message(e.toString());
+                          update(() => busy = false);
+                        }
+                      },
+                child: Text(busy ? 'Logging in...' : 'Log in'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('Not now'),
+              ),
+            ],
           ),
         ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: const TextStyle(fontSize: 13, color: Colors.black54),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget card({required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: gardenInk, width: 1.5),
       ),
-      child: child,
-    );
+    ).whenComplete(() {
+      username.dispose();
+      password.dispose();
+    });
   }
 
-  Widget composer() {
-    return card(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                backgroundColor: gardenLight,
-                child: Icon(Icons.person_outline, color: gardenGreen),
+  Future<void> _openComposer([Map<String, dynamic>? existing]) async {
+    final caption = TextEditingController(
+      text: existing?['caption']?.toString() ?? '',
+    );
+    List<Map<String, dynamic>> plants = [];
+    try {
+      plants = await _api.getPlants();
+    } catch (e) {
+      _message(e.toString());
+    }
+    if (!mounted) {
+      caption.dispose();
+      return;
+    }
+    String plantId = '';
+    final oldSlug = existing?['plant_slug']?.toString();
+    for (final p in plants) {
+      if (p['slug'] == oldSlug) plantId = p['id'].toString();
+    }
+    Uint8List? bytes;
+    String? filename;
+    bool removePhoto = false;
+    bool busy = false;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => StatefulBuilder(
+          builder: (context, update) => Scaffold(
+            backgroundColor: AppColors.page,
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: busy ? null : () => Navigator.pop(pageContext),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => showComingSoon('Create post'),
-                  style: OutlinedButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                    minimumSize: const Size(0, 50),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  child: const Text(
-                    "Share what's growing...",
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.black54, fontSize: 13),
+              title: Text(existing == null ? 'New post' : 'Edit post'),
+              actions: [
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          if (caption.text.trim().isEmpty) {
+                            _message('Please write a caption.');
+                            return;
+                          }
+                          update(() => busy = true);
+                          try {
+                            await _api.savePost(
+                              id: existing?['id']?.toString(),
+                              caption: caption.text.trim(),
+                              plantId: plantId,
+                              photoBytes: bytes,
+                              photoName: filename,
+                              removePhoto: removePhoto,
+                            );
+                            if (pageContext.mounted) Navigator.pop(pageContext);
+                            await _refresh();
+                            _message(
+                              existing == null
+                                  ? 'Post shared!'
+                                  : 'Post updated!',
+                            );
+                          } catch (e) {
+                            _message(e.toString());
+                            update(() => busy = false);
+                          }
+                        },
+                  child: Text(busy ? 'Saving...' : 'Post'),
+                ),
+              ],
+            ),
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                InkWell(
+                  onTap: busy
+                      ? null
+                      : () async {
+                          final picked = await ImagePicker().pickImage(
+                            source: ImageSource.gallery,
+                            maxWidth: 1440,
+                            imageQuality: 80,
+                          );
+                          if (picked == null) return;
+                          final data = await picked.readAsBytes();
+                          if (data.length > 2 * 1024 * 1024) {
+                            _message('Choose a photo smaller than 2 MB.');
+                            return;
+                          }
+                          update(() {
+                            bytes = data;
+                            filename = picked.name;
+                            removePhoto = false;
+                          });
+                        },
+                  child: Container(
+                    height: 235,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.brandTint,
+                      border: Border.all(
+                        color: AppColors.brand,
+                        style: BorderStyle.solid,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: bytes != null
+                        ? Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.memory(bytes!, fit: BoxFit.cover),
+                              ),
+                              Positioned(
+                                right: 6,
+                                top: 6,
+                                child: IconButton.filled(
+                                  onPressed: () => update(() => bytes = null),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ),
+                            ],
+                          )
+                        : (existing?['photo_url']?.toString().isNotEmpty ==
+                                  true &&
+                              !removePhoto)
+                        ? Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.network(
+                                  existing!['photo_url'].toString(),
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 6,
+                                top: 6,
+                                child: IconButton.filled(
+                                  onPressed: () =>
+                                      update(() => removePhoto = true),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ),
+                            ],
+                          )
+                        : const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                color: AppColors.brand,
+                                size: 38,
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                'Add a photo',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                'JPG, PNG or WebP • max 2 MB',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: () => showComingSoon('Photo upload'),
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Photo'),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () => showComingSoon('Tag plant'),
-                icon: const Icon(Icons.local_offer_outlined),
-                label: const Text('Tag plant'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget filterBar() {
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: filters.entries.map((entry) {
-          final selected = selectedFilter == entry.key;
-
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(entry.value),
-              selected: selected,
-              onSelected: (_) => changeFilter(entry.key),
-              selectedColor: gardenLight,
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: gardenInk, width: 1.2),
-              labelStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget postCard(Map<String, dynamic> post) {
-    final author = post['author_name']?.toString() ?? 'Gardener';
-    final username = post['username']?.toString() ?? '';
-    final age = post['age']?.toString() ?? '';
-    final caption = post['caption']?.toString() ?? '';
-    final photo = post['photo_url']?.toString() ?? '';
-    final plant = post['plant_name']?.toString() ?? '';
-    final likes = post['like_count'] ?? 0;
-    final comments = post['comment_count'] ?? 0;
-    final liked = post['is_liked'] == true;
-
-    return card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 20,
-                backgroundColor: gardenLight,
-                child: Icon(Icons.person, color: gardenGreen),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      author,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: caption,
+                  maxLength: 1000,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Caption',
+                    hintText: "Share what's growing in your garden...",
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: plantId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Plant'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('No plant tag'),
                     ),
-                    Text(
-                      '@$username · $age',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
+                    ...plants.map(
+                      (p) => DropdownMenuItem(
+                        value: p['id'].toString(),
+                        child: Text(p['name'].toString()),
                       ),
                     ),
                   ],
+                  onChanged: (value) => update(() => plantId = value ?? ''),
                 ),
-              ),
-              IconButton(
-                onPressed: () => showComingSoon('Post options'),
-                icon: const Icon(Icons.more_horiz),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(caption, style: const TextStyle(fontSize: 14, height: 1.5)),
-          if (plant.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: gardenLight,
-                borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
+    caption.dispose();
+  }
+
+  Future<void> _like(Map<String, dynamic> post) async {
+    _requireLogin('like posts', () async {
+      final wanted = post['is_liked'] != true;
+      try {
+        final data = await _api.setLike(post['id'].toString(), wanted);
+        if (mounted) {
+          setState(() {
+            post['is_liked'] = data['liked'];
+            post['like_count'] = data['like_count'];
+          });
+        }
+      } catch (e) {
+        _message(e.toString());
+      }
+    });
+  }
+
+  Future<void> _postOptions(Map<String, dynamic> post) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (post['can_edit'] == true)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit post'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openComposer(post);
+                },
               ),
-              child: Text(
-                plant,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
+            if (post['can_delete'] == true)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.danger,
                 ),
+                title: const Text('Delete post'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final confirm = await showDialog<bool>(
+                    context: this.context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Delete this post?'),
+                      content: const Text('This cannot be undone.'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    try {
+                      await _api.deletePost(post['id'].toString());
+                      await _refresh();
+                    } catch (e) {
+                      _message(e.toString());
+                    }
+                  }
+                },
               ),
-            ),
           ],
-          if (photo.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Image.network(
-                  photo,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, error, stack) => const Center(
-                    child: Icon(Icons.broken_image_outlined, size: 40),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _comments(Map<String, dynamic> post) async {
+    final input = TextEditingController();
+    List<Map<String, dynamic>> comments = [];
+    bool loading = true;
+    String? error;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (ctx, update) {
+          Future<void> reload() async {
+            try {
+              final result = await _api.getComments(post['id'].toString());
+              if (sheetContext.mounted)
+                update(() {
+                  comments = result;
+                  loading = false;
+                  error = null;
+                });
+            } catch (e) {
+              if (sheetContext.mounted)
+                update(() {
+                  error = e.toString();
+                  loading = false;
+                });
+            }
+          }
+
+          if (loading && comments.isEmpty && error == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => reload());
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              16 + MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * .65,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Comments',
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            children: [
-              TextButton.icon(
-                onPressed: () => showComingSoon('Likes'),
-                icon: Icon(
-                  liked ? Icons.favorite : Icons.favorite_border,
-                  color: liked ? Colors.red : gardenInk,
-                  size: 20,
-                ),
-                label: Text('$likes'),
-              ),
-              TextButton.icon(
-                onPressed: () => showComingSoon('Comments'),
-                icon: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: gardenInk,
-                  size: 20,
-                ),
-                label: Text('$comments'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget plantOfTheWeek() {
-    final plant = overview['plant_of_the_week'];
-
-    return card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          sectionTitle('Plant of the week'),
-          const SizedBox(height: 14),
-          if (plant == null)
-            const Text('No plants yet.')
-          else ...[
-            if ((plant['photo_url'] ?? '').toString().isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Image.network(
-                    plant['photo_url'].toString(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, error, stack) =>
-                        const Center(child: Icon(Icons.local_florist)),
+                  const Divider(),
+                  Expanded(
+                    child: loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : error != null
+                        ? Center(child: Text(error!))
+                        : comments.isEmpty
+                        ? const Center(
+                            child: Text('No comments yet. Be the first!'),
+                          )
+                        : ListView.builder(
+                            itemCount: comments.length,
+                            itemBuilder: (ctx, i) {
+                              final comment = comments[i];
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.person_outline),
+                                ),
+                                title: Text(
+                                  '${comment['author_name']}  ·  ${comment['age']}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  comment['text']?.toString() ?? '',
+                                ),
+                                trailing: comment['can_delete'] == true
+                                    ? IconButton(
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: () async {
+                                          try {
+                                            await _api.deleteComment(
+                                              comment['id'] as int,
+                                            );
+                                            await reload();
+                                            await _refresh();
+                                          } catch (e) {
+                                            _message(e.toString());
+                                          }
+                                        },
+                                      )
+                                    : null,
+                              );
+                            },
+                          ),
                   ),
-                ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: input,
+                          maxLength: 1000,
+                          decoration: const InputDecoration(
+                            hintText: 'Add a comment...',
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          if (input.text.trim().isEmpty) return;
+                          if (!_loggedIn) {
+                            Navigator.pop(ctx);
+                            _loginSheet('comment');
+                            return;
+                          }
+                          try {
+                            await _api.addComment(
+                              post['id'].toString(),
+                              input.text.trim(),
+                            );
+                            input.clear();
+                            await reload();
+                            await _refresh();
+                          } catch (e) {
+                            _message(e.toString());
+                          }
+                        },
+                        child: const Text('Post'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            const SizedBox(height: 12),
-            Text(
-              plant['name']?.toString() ?? '',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 4),
-            Text(
-              plant['scientific_name']?.toString() ?? '',
-              style: const TextStyle(
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-                color: Colors.black54,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              plant['short_line']?.toString() ?? '',
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => showComingSoon('Growing guide'),
-              child: const Text('VIEW GROWING GUIDE'),
-            ),
-          ],
-        ],
+          );
+        },
       ),
     );
+    input.dispose();
   }
 
-  Widget upcomingEvents() {
-    final events = (overview['upcoming_events'] as List<dynamic>?) ?? [];
-
-    return card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          sectionTitle('Upcoming events'),
-          const SizedBox(height: 12),
-          if (events.isEmpty)
-            const Text('No upcoming events yet.')
-          else
-            ...events.map((event) {
-              final name = event['name']?.toString() ?? '';
-              final location = event['location']?.toString() ?? '';
-              final date = event['start_time']?.toString() ?? '';
-
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(
-                  backgroundColor: gardenLight,
-                  child: Icon(Icons.event, color: gardenGreen),
-                ),
-                title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '$location\n${date.length >= 10 ? date.substring(0, 10) : date}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => showComingSoon('Event details'),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget gardenTip() {
-    final tip = overview['garden_tip']?.toString() ?? '';
-
-    return Container(
+  Widget _image(String url, {double? height}) => ClipRRect(
+    borderRadius: BorderRadius.circular(14),
+    child: Image.network(
+      url,
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: gardenLight,
-        border: Border.all(color: gardenInk, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Container(
+        height: height ?? 180,
+        color: AppColors.brandTint,
+        child: const Icon(Icons.broken_image_outlined),
       ),
-      child: Row(
+    ),
+  );
+
+  Widget _postCard(Map<String, dynamic> post) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => _openPost(post),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.spa_outlined, color: gardenGreen),
-          const SizedBox(width: 12),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 19,
+                  backgroundColor: AppColors.brandTint,
+                  child: Icon(Icons.person, color: AppColors.brand),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        post['author_name']?.toString() ?? 'Gardener',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '@${post['username'] ?? ''} · ${post['age'] ?? ''}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (post['can_edit'] == true || post['can_delete'] == true)
+                  IconButton(
+                    onPressed: () => _postOptions(post),
+                    icon: const Icon(Icons.more_horiz),
+                  ),
+              ],
+            ),
+          ),
+          if ((post['photo_url'] ?? '').toString().isNotEmpty)
+            _image(post['photo_url'].toString(), height: 265),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Today's garden tip",
-                  style: TextStyle(
-                    color: gardenGreen,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => _like(post),
+                      icon: Icon(
+                        post['is_liked'] == true
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: post['is_liked'] == true
+                            ? AppColors.danger
+                            : AppColors.ink,
+                      ),
+                    ),
+                    Text('${post['like_count'] ?? 0}'),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      onPressed: () => _comments(post),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                    ),
+                    Text('${post['comment_count'] ?? 0}'),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(tip, style: const TextStyle(fontSize: 13)),
+                Text(
+                  post['caption']?.toString() ?? '',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if ((post['plant_name'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '🌱 ${post['plant_name']}',
+                      style: const TextStyle(
+                        color: AppColors.brand,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  'View all comments',
+                  style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                ),
               ],
             ),
           ),
         ],
       ),
+    ),
+  );
+
+  void _openPost(Map<String, dynamic> post) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: const Text('Post')),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _postCard(post),
+              FilledButton(
+                onPressed: () => _comments(post),
+                child: const Text('View comments'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: gardenBackground,
-      appBar: AppBar(
-        title: const Text(
-          'Grow Your Garden',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: gardenLight,
-        foregroundColor: gardenInk,
-      ),
-      body: RefreshIndicator(
-        onRefresh: loadGarden,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            20,
-            16,
-            20 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            const Text(
-              'Garden',
-              style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                color: gardenInk,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              "See what's growing in your neighborhood",
-              style: TextStyle(fontSize: 14, color: Colors.black54),
-            ),
-            const SizedBox(height: 24),
-            composer(),
-            const SizedBox(height: 28),
-            sectionTitle(
-              'Community garden',
-              subtitle: 'Latest from the community',
-            ),
-            const SizedBox(height: 12),
-            filterBar(),
-            const SizedBox(height: 16),
-            if (loading)
-              const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (error != null)
-              card(
+  Widget _featureCard(Widget child) => Card(
+    child: Padding(padding: const EdgeInsets.all(14), child: child),
+  );
+
+  Widget _weekPlant() {
+    final plant = _overview['plant_of_the_week'];
+    if (plant is! Map) return const SizedBox.shrink();
+    final photo = plant['photo_url']?.toString() ?? '';
+    return Card(
+      color: const Color(0xFFF8E8AE),
+      child: InkWell(
+        onTap: () => _showPlant(plant),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              if (photo.isNotEmpty)
+                SizedBox(
+                  width: 55,
+                  height: 55,
+                  child: _image(photo, height: 55),
+                ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Could not load garden data.'),
-                    const SizedBox(height: 8),
-                    Text(
-                      error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12),
+                    const Text(
+                      'PLANT OF THE WEEK',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    TextButton(
-                      onPressed: loadGarden,
-                      child: const Text('Retry'),
+                    Text(
+                      plant['name']?.toString() ?? '',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      plant['short_line']?.toString() ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
                     ),
                   ],
                 ),
-              )
-            else if (posts.isEmpty)
-              card(
-                child: const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Column(
+              ),
+              if (_overview['can_moderate'] == true)
+                TextButton(
+                  onPressed: _changeWeekPlant,
+                  child: const Text('Change'),
+                ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changeWeekPlant() async {
+    try {
+      final plants = await _api.getPlants();
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(title: Text('Choose plant of the week')),
+              ...plants.map(
+                (plant) => ListTile(
+                  title: Text(plant['name'].toString()),
+                  onTap: () => Navigator.pop(ctx, plant),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (selected != null) {
+        await _api.setPlantOfWeek(selected['id'].toString());
+        await _refresh();
+      }
+    } catch (e) {
+      _message(e.toString());
+    }
+  }
+
+  void _showPlant(Map<dynamic, dynamic> plant) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Plant of the week',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                plant['name']?.toString() ?? '',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
+              ),
+              Text(
+                plant['scientific_name']?.toString() ?? '',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+              const SizedBox(height: 10),
+              Text(plant['description']?.toString() ?? ''),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _empty(
+    String title,
+    String subtitle,
+    String button,
+    VoidCallback onTap,
+  ) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 14),
+      child: Column(
+        children: [
+          const Icon(Icons.spa_outlined, size: 32, color: AppColors.brand),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.inkSoft),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onTap, child: Text(button)),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    context.watch<AuthProvider>();
+    return Scaffold(
+      backgroundColor: AppColors.page,
+      appBar: AppBar(
+        title: const Text('Garden'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.sunny, color: AppColors.brand),
+          ),
+          IconButton(
+            tooltip: 'New post',
+            onPressed: () =>
+                _requireLogin('share a post', () => _openComposer()),
+            icon: const Icon(Icons.add_circle, color: AppColors.brand),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 580),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+              children: [
+                SizedBox(
+                  height: 43,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: _filterNames.entries
+                        .map(
+                          (entry) => Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: ChoiceChip(
+                              label: Text(
+                                entry.value,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              selected: _filter == entry.key,
+                              selectedColor: AppColors.brandSoft,
+                              onSelected: (_) => _filterTo(entry.key),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (_overview['plant_of_the_week'] != null) _weekPlant(),
+                if (_loading && _posts.isEmpty) ...[
+                  for (var i = 0; i < 2; i++)
+                    _featureCard(
+                      Column(
+                        children: [
+                          Container(height: 14, color: AppColors.brandTint),
+                          const SizedBox(height: 12),
+                          Container(height: 230, color: AppColors.brandTint),
+                        ],
+                      ),
+                    ),
+                ] else if (_error != null)
+                  _empty(
+                    "Couldn't load the garden",
+                    _error!,
+                    'Try again',
+                    _refresh,
+                  )
+                else if (_posts.isEmpty)
+                  _filter == 'mine'
+                      ? _empty(
+                          "You haven't posted yet",
+                          'Share what is growing in your garden.',
+                          'Share a post',
+                          () => _requireLogin(
+                            'share a post',
+                            () => _openComposer(),
+                          ),
+                        )
+                      : _empty(
+                          'No posts here yet',
+                          'Nobody has posted about this category.',
+                          'See all posts',
+                          () => _filterTo('all'),
+                        )
+                else
+                  ..._posts.map(_postCard),
+                if ((_overview['upcoming_events'] as List?)?.isNotEmpty == true)
+                  _featureCard(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.spa_outlined, size: 40, color: gardenGreen),
-                        SizedBox(height: 12),
-                        Text('No posts here yet'),
+                        const Text(
+                          'Upcoming events',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        ...(_overview['upcoming_events'] as List).map(
+                          (event) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                              Icons.event,
+                              color: AppColors.brand,
+                            ),
+                            title: Text(event['name'].toString()),
+                            subtitle: Text(event['location']?.toString() ?? ''),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-              )
-            else
-              ...posts.map(
-                (post) => Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: postCard(post),
-                ),
-              ),
-            const SizedBox(height: 12),
-            plantOfTheWeek(),
-            const SizedBox(height: 18),
-            upcomingEvents(),
-            const SizedBox(height: 18),
-            gardenTip(),
-          ],
+                if ((_overview['garden_tip'] ?? '').toString().isNotEmpty)
+                  _featureCard(
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.lightbulb_outline,
+                          color: AppColors.brand,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "Today's tip: ${_overview['garden_tip']}",
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

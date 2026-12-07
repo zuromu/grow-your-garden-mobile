@@ -10,7 +10,10 @@ void main() {
 
     // Verify that the Garden Page is displayed
     expect(
-      find.descendant(of: find.byType(GardenPage), matching: find.text('Garden')),
+      find.descendant(
+        of: find.byType(GardenPage),
+        matching: find.text('Garden'),
+      ),
       findsOneWidget,
     );
     expect(find.text('Community garden'), findsOneWidget);
