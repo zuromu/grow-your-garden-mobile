@@ -340,6 +340,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           children: [
                             _ActionLink(label: 'Upload a photo', onTap: _uploadPhoto),
                             _ActionLink(label: 'Paste a link', onTap: () => _openLink('picture_url')),
+                            if (_selectedPicture != null || pictureUrl.isNotEmpty)
+                              _ActionLink(
+                                label: 'Remove my profile picture',
+                                color: AppColors.danger,
+                                onTap: () => setState(() {
+                                  _selectedPicture = null;
+                                  _picture.clear();
+                                  if (_linkTarget == 'picture_url') _linkTarget = null;
+                                }),
+                              ),
                           ],
                         ),
                       ],
