@@ -169,6 +169,18 @@ class CommunityService {
     if (code == 401 || code == 403) {
       throw ApiException('Please log in first.', statusCode: code);
     }
+    if (code == 409) {
+      throw ApiException(
+        _detail(response.body) ?? "That can't be changed right now.",
+        statusCode: code,
+      );
+    }
+    if (code == 404) {
+      throw ApiException(
+        "This question or answer isn't here anymore.",
+        statusCode: code,
+      );
+    }
     if (code == 400) {
       throw ApiException(
         'Please check the form.',
@@ -179,6 +191,52 @@ class CommunityService {
     throw ApiException(
       'Something went wrong on the server. Try again.',
       statusCode: code,
+    );
+  }
+
+  /// Edits a question. Only works while it has no answers.
+  Future<Question> updateQuestion(
+    int id, {
+    required String title,
+    required String body,
+    int? plantId,
+  }) async {
+    final response = await _send(
+      () => _client.patch(
+        _uri('/community/api/v1/questions/$id/'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'title': title, 'body': body, 'plant': plantId}),
+      ),
+    );
+    return Question.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteQuestion(int id) async {
+    await _send(
+      () => _client.delete(
+        _uri('/community/api/v1/questions/$id/'),
+        headers: _headers,
+      ),
+    );
+  }
+
+  Future<Answer> updateAnswer(int id, String body) async {
+    final response = await _send(
+      () => _client.patch(
+        _uri('/community/api/v1/answers/$id/'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'body': body}),
+      ),
+    );
+    return Answer.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteAnswer(int id) async {
+    await _send(
+      () => _client.delete(
+        _uri('/community/api/v1/answers/$id/'),
+        headers: _headers,
+      ),
     );
   }
 
@@ -199,5 +257,17 @@ class CommunityService {
       // Not JSON, so no field errors
     }
     return errors;
+  }
+
+  // DRF puts a plain message in {"detail": "..."}
+  String? _detail(String body) {
+    try {
+      final data = jsonDecode(body);
+      if (data is Map && data['detail'] is String)
+        return data['detail'] as String;
+    } on FormatException {
+      // Not JSON
+    }
+    return null;
   }
 }

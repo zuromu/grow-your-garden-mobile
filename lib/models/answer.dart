@@ -14,6 +14,8 @@ class Answer {
     required this.createdAt,
     required this.voteCount,
     required this.isVoted,
+    required this.canEdit,
+    required this.canDelete,
   });
 
   factory Answer.fromJson(Map<String, dynamic> json) => _$AnswerFromJson(json);
@@ -26,6 +28,8 @@ class Answer {
   final DateTime createdAt;
   final int voteCount;
   final bool isVoted;
+  final bool canEdit;
+  final bool canDelete;
 
   // Same idea as Question.copyWith, for the optimistic vote in 7b
   Answer copyWith({int? voteCount, bool? isVoted}) => Answer(
@@ -37,5 +41,7 @@ class Answer {
     createdAt: createdAt,
     voteCount: voteCount ?? this.voteCount,
     isVoted: isVoted ?? this.isVoted,
+    canEdit: canEdit,
+    canDelete: canDelete,
   );
 }

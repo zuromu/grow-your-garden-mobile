@@ -17,6 +17,8 @@ class Question {
     required this.answerCount,
     required this.voteCount,
     required this.isVoted,
+    required this.canEdit,
+    required this.canDelete,
   });
 
   factory Question.fromJson(Map<String, dynamic> json) =>
@@ -48,6 +50,11 @@ class Question {
   @JsonKey(includeToJson: false)
   final bool isVoted;
 
+  @JsonKey(includeToJson: false)
+  final bool canEdit;
+  @JsonKey(includeToJson: false)
+  final bool canDelete;
+
   // Makes a copy with a few fields changed, since every field is final
   Question copyWith({int? voteCount, bool? isVoted, int? answerCount}) =>
       Question(
@@ -63,6 +70,8 @@ class Question {
         answerCount: answerCount ?? this.answerCount,
         voteCount: voteCount ?? this.voteCount,
         isVoted: isVoted ?? this.isVoted,
+        canEdit: canEdit,
+        canDelete: canDelete,
       );
 
   Map<String, dynamic> toJson() => _$QuestionToJson(this);
