@@ -23,7 +23,13 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --release
+      # Never release an APK from code that fails the checks
+      - run: flutter analyze
+      - run: flutter test
+      # The tag (v1.2.0) becomes the version shown in Android settings
+      - run: |
+          name="${GITHUB_REF_NAME#v}"
+          flutter build apk --release --build-name="${name%%-*}" --build-number="${{ github.run_number }}"
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
