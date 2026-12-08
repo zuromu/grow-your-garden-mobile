@@ -1,0 +1,51 @@
+class UserModel {
+  final String id;
+  final String name;
+  final String username;
+  final String email;
+  final String? bio;
+  final String joinedDate;
+  final int postsCount;
+  final int badgesCount;
+  final int dayStreak;
+
+  const UserModel({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.email,
+    this.bio,
+    required this.joinedDate,
+    this.postsCount = 0,
+    this.badgesCount = 0,
+    this.dayStreak = 0,
+  });
+
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      id: json['id'] ?? '',
+      name: json['name'] ?? '',
+      username: json['username'] ?? '',
+      email: json['email'] ?? '',
+      bio: json['bio'],
+      joinedDate: json['joinedDate'] ?? 'November 2026',
+      postsCount: json['postsCount'] ?? 0,
+      badgesCount: json['badgesCount'] ?? 0,
+      dayStreak: json['dayStreak'] ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'username': username,
+      'email': email,
+      'bio': bio,
+      'joinedDate': joinedDate,
+      'postsCount': postsCount,
+      'badgesCount': badgesCount,
+      'dayStreak': dayStreak,
+    };
+  }
+}

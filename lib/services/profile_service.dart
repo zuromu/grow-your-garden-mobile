@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../models/profile.dart';
 import 'api_errors.dart';
@@ -66,5 +67,46 @@ class ProfileService {
     } catch (_) {
       throw ApiException('Could not reach the server. Check your connection.');
     }
+  }
+
+  Future<Profile> updateProfileWithImages({
+    Map<String, dynamic> changes = const {},
+    XFile? picture,
+  }) async {
+    final request = http.MultipartRequest(
+      'PATCH',
+      uri('/api/profile/'),
+    );
+
+    request.headers['Accept'] = 'application/json';
+
+    if (token != null) {
+      request.headers['Authorization'] = 'Token $token';
+    }
+
+    changes.forEach((key, value) {
+      request.fields[key] = value.toString();
+    });
+
+    if (picture != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'picture_file',
+          await picture.readAsBytes(),
+          filename: picture.name,
+        ),
+      );
+    }
+
+    final streamedResponse = await client.send(request);
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode != 200) {
+      throw apiErrorFrom(response);
+    }
+
+    return Profile.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   }
 }

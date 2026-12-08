@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/profile.dart';
 import '../services/event_service.dart' show ApiException;
@@ -26,10 +27,12 @@ class ProfileProvider extends ChangeNotifier {
   Profile? get profile => _profile;
   String? get error => _error;
 
-  ProfileService get _service => ProfileService(client: _client, token: _auth.token);
+  ProfileService get _service =>
+      ProfileService(client: _client, token: _auth.token);
 
   void _onAuthChanged() {
-    if (!_auth.isLoggedIn && (_profile != null || _status != ProfileStatus.idle)) {
+    if (!_auth.isLoggedIn &&
+        (_profile != null || _status != ProfileStatus.idle)) {
       _profile = null;
       _error = null;
       _status = ProfileStatus.idle;
@@ -70,6 +73,27 @@ class ProfileProvider extends ChangeNotifier {
       notifyListeners();
     } on ApiException catch (error) {
       if (error.statusCode == 401) await _auth.expireSession();
+      rethrow;
+    }
+  }
+
+  Future<void> updateWithImages(
+    Map<String, dynamic> changes, {
+    XFile? picture,
+  }) async {
+    try {
+      _profile = await _service.updateProfileWithImages(
+        changes: changes,
+        picture: picture,
+      );
+
+      _status = ProfileStatus.ready;
+      _error = null;
+      notifyListeners();
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _auth.expireSession();
+      }
       rethrow;
     }
   }
