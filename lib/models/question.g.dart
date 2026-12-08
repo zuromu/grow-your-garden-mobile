@@ -19,6 +19,8 @@ Question _$QuestionFromJson(Map<String, dynamic> json) => Question(
   answerCount: (json['answer_count'] as num).toInt(),
   voteCount: (json['vote_count'] as num).toInt(),
   isVoted: json['is_voted'] as bool,
+  canEdit: json['can_edit'] as bool,
+  canDelete: json['can_delete'] as bool,
 );
 
 Map<String, dynamic> _$QuestionToJson(Question instance) => <String, dynamic>{

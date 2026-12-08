@@ -9,6 +9,7 @@ import '../services/event_service.dart' show ApiException;
 import 'event_detail_page.dart' show showLoginSheet;
 import 'community_page.dart' show timeAgo;
 import 'events_page.dart' show MessageBox;
+import 'question_form_page.dart';
 
 import 'package:provider/provider.dart';
 
@@ -173,6 +174,54 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
       _question = _question.copyWith(answerCount: _question.answerCount + 1);
     });
     _toast('Answer posted. Thanks for helping a fellow gardener!');
+  }
+
+  Future<void> _edit() async {
+    final saved = await Navigator.push<Question>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            QuestionFormPage(service: widget.service, question: _question),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    setState(() => _question = saved);
+    _toast('Changes saved');
+  }
+
+  Future<void> _delete() async {
+    final q = _question;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete your question?'),
+        content: Text(
+          q.answerCount > 0
+              ? "It will be removed from the community, and its ${q.answerCount} "
+                    "answers will be deleted too. This can't be undone."
+              : "It will be removed from the community. This can't be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await widget.service.deleteQuestion(q.id);
+      if (!mounted) return;
+      Navigator.pop(context, 'deleted'); // the list removes the card
+    } on ApiException catch (error) {
+      if (mounted) _toast(error.message);
+    }
   }
 
   Widget _answerSection() {
@@ -371,6 +420,60 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
                   ),
                 ),
               ),
+              if (q.canEdit || q.canDelete) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBF0B2),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'You asked this',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Only you see this. You can edit or delete it unless someone answers.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          if (q.canEdit)
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: _edit,
+                                child: const Text('Edit question'),
+                              ),
+                            ),
+                          if (q.canEdit && q.canDelete)
+                            const SizedBox(width: 12),
+                          if (q.canDelete)
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: _delete,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.danger,
+                                ),
+                                child: const Text('Delete'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Text(
                 countText,

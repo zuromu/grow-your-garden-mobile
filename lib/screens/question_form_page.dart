@@ -7,9 +7,10 @@ import '../theme/app_theme.dart';
 
 /// The "Ask a question" form. Pops with the new Question when it is posted.
 class QuestionFormPage extends StatefulWidget {
-  const QuestionFormPage({super.key, required this.service});
+  const QuestionFormPage({super.key, required this.service, this.question});
 
   final CommunityService service;
+  final Question? question; // null = asking, set = editing
 
   @override
   State<QuestionFormPage> createState() => _QuestionFormPageState();
@@ -26,9 +27,17 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
   Map<String, String> _errors = {};
   String? _generalError;
 
+  bool get _editing => widget.question != null;
+
   @override
   void initState() {
     super.initState();
+    final q = widget.question;
+    if (q != null) {
+      _title.text = q.title;
+      _body.text = q.body;
+      _plantId = q.plantId;
+    }
     _loadPlants();
   }
 
@@ -71,11 +80,18 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
       _generalError = null;
     });
     try {
-      final question = await widget.service.createQuestion(
-        title: title,
-        body: body,
-        plantId: _plantId,
-      );
+      final question = _editing
+          ? await widget.service.updateQuestion(
+              widget.question!.id,
+              title: title,
+              body: body,
+              plantId: _plantId,
+            )
+          : await widget.service.createQuestion(
+              title: title,
+              body: body,
+              plantId: _plantId,
+            );
       if (!mounted) return;
       Navigator.pop(context, question);
     } on ApiException catch (error) {
@@ -92,7 +108,9 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ask a question')),
+      appBar: AppBar(
+        title: Text(_editing ? 'Edit question' : 'Ask a question'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -119,7 +137,11 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<int?>(
-            initialValue: _plantId,
+            // Rebuild when the plants arrive, and only preselect a plant that exists
+            key: ValueKey(_plants.length),
+            initialValue: _plants.any((p) => p.id == _plantId)
+                ? _plantId
+                : null,
             onChanged: _busy
                 ? null
                 : (value) => setState(() => _plantId = value),
@@ -162,7 +184,7 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Post question'),
+                : Text(_editing ? 'Save changes' : 'Post question'),
           ),
         ],
       ),

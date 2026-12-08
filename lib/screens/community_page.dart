@@ -151,7 +151,7 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> _openThread(Question question) async {
-    final updated = await Navigator.push<Question>(
+    final result = await Navigator.push<Object>(
       context,
       MaterialPageRoute(
         builder: (_) =>
@@ -159,9 +159,18 @@ class _CommunityPageState extends State<CommunityPage> {
       ),
     );
     if (!mounted) return;
-    if (updated != null)
-      _replace(updated); // shows the new vote count right away
-    _load(silent: true); // then pulls the real numbers from the server
+    if (result == 'deleted') {
+      setState(
+        () => _items = [
+          for (final q in _items)
+            if (q.id != question.id) q,
+        ],
+      );
+      _toast('Question deleted. It has been removed from the community.');
+    } else if (result is Question) {
+      _replace(result);
+    }
+    _load(silent: true);
   }
 
   void _toast(String message) {

@@ -15,4 +15,6 @@ Answer _$AnswerFromJson(Map<String, dynamic> json) => Answer(
   createdAt: DateTime.parse(json['created_at'] as String),
   voteCount: (json['vote_count'] as num).toInt(),
   isVoted: json['is_voted'] as bool,
+  canEdit: json['can_edit'] as bool,
+  canDelete: json['can_delete'] as bool,
 );
