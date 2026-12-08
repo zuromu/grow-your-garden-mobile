@@ -151,6 +151,30 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
     }
   }
 
+  Future<void> _write() async {
+    // Guests never reach the sheet
+    if (context.read<AuthProvider>().token == null) {
+      showLoginSheet(context, 'Log in to answer');
+      return;
+    }
+    final answer = await showModalBottomSheet<Answer>(
+      context: context,
+      isScrollControlled: true, // lets the sheet rise above the keyboard
+      showDragHandle: true,
+      builder: (_) =>
+          _AnswerSheet(service: widget.service, questionId: _question.id),
+    );
+    if (answer == null || !mounted) return;
+    setState(() {
+      // New answers have 0 votes: last under Most helpful, first under Newest
+      _answers = _filter == 'newest'
+          ? [answer, ..._answers]
+          : [..._answers, answer];
+      _question = _question.copyWith(answerCount: _question.answerCount + 1);
+    });
+    _toast('Answer posted. Thanks for helping a fellow gardener!');
+  }
+
   Widget _answerSection() {
     if (_loading) {
       return const Padding(
@@ -199,6 +223,7 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loggedIn = context.watch<AuthProvider>().token != null;
     final q = _question;
     final count = q.answerCount;
     final countText = count == 1 ? '1 answer' : '$count answers';
@@ -383,6 +408,47 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
             ],
           ),
         ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: loggedIn
+                // Looks like a text field, but opens the sheet when tapped
+                ? InkWell(
+                    onTap: _write,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandTint,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 20,
+                            color: AppColors.inkSoft,
+                          ),
+                          SizedBox(width: 12),
+                          Text(
+                            'Write an answer...',
+                            style: TextStyle(color: AppColors.inkSoft),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : FilledButton(
+                    onPressed: _write, // shows the "Log in to answer" sheet
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: const Text('Log in to answer'),
+                  ),
+          ),
+        ),
       ),
     );
   }
@@ -477,6 +543,109 @@ class _AnswerCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The "Your answer" sheet. Pops with the new Answer when it is posted.
+class _AnswerSheet extends StatefulWidget {
+  const _AnswerSheet({required this.service, required this.questionId});
+
+  final CommunityService service;
+  final int questionId;
+
+  @override
+  State<_AnswerSheet> createState() => _AnswerSheetState();
+}
+
+class _AnswerSheetState extends State<_AnswerSheet> {
+  final _controller = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Write something before posting.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final answer = await widget.service.createAnswer(widget.questionId, text);
+      if (!mounted) return;
+      Navigator.pop(context, answer);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = error.fieldErrors['body'] ?? error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // viewInsets.bottom is the keyboard height, so the sheet rises above it
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Your answer',
+            style: TextStyle(
+              fontFamily: titleFont,
+              fontSize: 24,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            enabled: !_busy,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 6,
+            decoration: InputDecoration(
+              hintText: 'Share what worked for you. Be kind, we all started somewhere.',
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brand,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: _busy
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Post answer'),
+          ),
+        ],
       ),
     );
   }
