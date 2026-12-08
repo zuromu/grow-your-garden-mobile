@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'question_form_page.dart';
+import 'question_thread_page.dart';
 import '../models/question.dart';
 import '../providers/auth_provider.dart';
 import '../services/community_service.dart';
@@ -136,6 +137,16 @@ class _CommunityPageState extends State<CommunityPage> {
     _toast('Question posted');
   }
 
+  void _openThread(Question question) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            QuestionThreadPage(question: question, service: _service),
+      ),
+    );
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -259,6 +270,7 @@ class _CommunityPageState extends State<CommunityPage> {
         itemBuilder: (context, i) => QuestionCard(
           question: questions[i],
           onVote: () => _vote(questions[i]),
+          onTap: () => _openThread(questions[i]),
         ),
       ),
     );
@@ -327,121 +339,133 @@ class _CommunityPageState extends State<CommunityPage> {
 }
 
 class QuestionCard extends StatelessWidget {
-  const QuestionCard({super.key, required this.question, required this.onVote});
+  const QuestionCard({
+    super.key,
+    required this.question,
+    required this.onVote,
+    required this.onTap,
+  });
 
   final Question question;
   final VoidCallback onVote;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final answers = question.answerCount;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Vote column: tap to vote or remove your vote
-            InkWell(
-              onTap: onVote,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 44,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: question.isVoted ? AppColors.brand : AppColors.page,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.arrow_upward,
-                      size: 18,
-                      color: question.isVoted ? Colors.white : AppColors.ink,
-                    ),
-                    Text(
-                      '${question.voteCount}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Vote column: tap to vote or remove your vote
+              InkWell(
+                onTap: onVote,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 44,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: question.isVoted ? AppColors.brand : AppColors.page,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.arrow_upward,
+                        size: 18,
                         color: question.isVoted ? Colors.white : AppColors.ink,
                       ),
+                      Text(
+                        '${question.voteCount}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: question.isVoted
+                              ? Colors.white
+                              : AppColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      question.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      question.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.inkSoft,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (question.plantName != null)
+                          _Pill(text: question.plantName!, color: _tagPink),
+                        _Pill(
+                          text: answers == 0
+                              ? 'No answers yet'
+                              : answers == 1
+                              ? '1 answer'
+                              : '$answers answers',
+                          color: answers == 0
+                              ? _noAnswerYellow
+                              : AppColors.brandTint,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 10,
+                          backgroundColor: AppColors.brandSoft,
+                          child: Text(
+                            question.authorInitials,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${question.authorName} · ${timeAgo(question.createdAt)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkSoft,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    question.title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    question.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.inkSoft,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (question.plantName != null)
-                        _Pill(text: question.plantName!, color: _tagPink),
-                      _Pill(
-                        text: answers == 0
-                            ? 'No answers yet'
-                            : answers == 1
-                            ? '1 answer'
-                            : '$answers answers',
-                        color: answers == 0
-                            ? _noAnswerYellow
-                            : AppColors.brandTint,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 10,
-                        backgroundColor: AppColors.brandSoft,
-                        child: Text(
-                          question.authorInitials,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${question.authorName} · ${timeAgo(question.createdAt)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
