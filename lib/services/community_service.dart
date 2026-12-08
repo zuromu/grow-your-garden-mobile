@@ -76,6 +76,18 @@ class CommunityService {
         .toList();
   }
 
+  /// Posts an answer to a question. Returns the new answer.
+  Future<Answer> createAnswer(int questionId, String body) async {
+    final response = await _send(
+      () => _client.post(
+        _uri('/community/api/v1/questions/$questionId/answers/'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'body': body}),
+      ),
+    );
+    return Answer.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
   /// The plants for the picker in the ask form. No login needed.
   Future<List<CommunityPlant>> getPlants() async {
     final response = await _send(
