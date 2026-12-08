@@ -38,10 +38,14 @@ class CommunityService {
     if (token != null) 'Authorization': 'Token $token',
   };
 
-  Future<List<Question>> getQuestions({String query = ''}) async {
+  Future<List<Question>> getQuestions({
+    String query = '',
+    String filter = 'latest',
+  }) async {
     final response = await _send(
       () => _client.get(
         _uri('/community/api/v1/questions/', {
+          'filter': filter,
           if (query.isNotEmpty) 'q': query,
         }),
         headers: _headers,

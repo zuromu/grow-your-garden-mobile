@@ -27,11 +27,13 @@ String timeAgo(DateTime time) {
 }
 
 enum QuestionSort {
-  latest('Latest'),
-  popular('Popular'),
-  unpopular('Unpopular');
+  latest('latest', 'Latest'),
+  popular('popular', 'Popular'),
+  unpopular('unpopular', 'Unpopular'),
+  mine('mine', 'Mine');
 
-  const QuestionSort(this.label);
+  const QuestionSort(this.key, this.label);
+  final String key; // what the API expects in ?filter=
   final String label;
 }
 
@@ -73,6 +75,9 @@ class _CommunityPageState extends State<CommunityPage> {
     if (!_started || token != _token) {
       _started = true;
       _token = token;
+      if (token == null && _sort == QuestionSort.mine) {
+        _sort = QuestionSort.latest;
+      }
       _load();
     }
   }
@@ -93,7 +98,10 @@ class _CommunityPageState extends State<CommunityPage> {
       });
     }
     try {
-      final data = await _service.getQuestions(query: _query);
+      final data = await _service.getQuestions(
+        query: _query,
+        filter: _sort.key,
+      );
       if (!mounted || request != _request) return;
       setState(() {
         _items = data;
@@ -199,25 +207,6 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
-  List<Question> _sorted(List<Question> source) {
-    final list = [...source];
-    switch (_sort) {
-      case QuestionSort.latest:
-        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      case QuestionSort.popular:
-        list.sort((a, b) {
-          final byVotes = b.voteCount.compareTo(a.voteCount);
-          return byVotes != 0 ? byVotes : b.createdAt.compareTo(a.createdAt);
-        });
-      case QuestionSort.unpopular:
-        list.sort((a, b) {
-          final byVotes = a.voteCount.compareTo(b.voteCount);
-          return byVotes != 0 ? byVotes : b.createdAt.compareTo(a.createdAt);
-        });
-    }
-    return list;
-  }
-
   Widget _message(MessageBox box) => RefreshIndicator(
     onRefresh: _load,
     child: ListView(
@@ -269,17 +258,16 @@ class _CommunityPageState extends State<CommunityPage> {
         ),
       );
     }
-    final questions = _sorted(_items);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        itemCount: questions.length,
+        itemCount: _items.length,
         itemBuilder: (context, i) => QuestionCard(
-          question: questions[i],
-          onVote: () => _vote(questions[i]),
-          onTap: () => _openThread(questions[i]),
+          question: _items[i],
+          onVote: () => _vote(_items[i]),
+          onTap: () => _openThread(_items[i]),
         ),
       ),
     );
@@ -287,6 +275,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loggedIn = context.watch<AuthProvider>().token != null;
     return Scaffold(
       appBar: AppBar(title: const Text('Community')),
       body: Column(
@@ -316,20 +305,24 @@ class _CommunityPageState extends State<CommunityPage> {
               spacing: 8,
               children: [
                 for (final option in QuestionSort.values)
-                  ChoiceChip(
-                    label: Text(option.label),
-                    selected: _sort == option,
-                    onSelected: (_) => setState(() => _sort = option),
-                    showCheckmark: false,
-                    backgroundColor: Colors.white,
-                    selectedColor: AppColors.brand,
-                    shape: const StadiumBorder(),
-                    side: const BorderSide(color: AppColors.line),
-                    labelStyle: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: _sort == option ? Colors.white : AppColors.ink,
+                  if (option != QuestionSort.mine || loggedIn)
+                    ChoiceChip(
+                      label: Text(option.label),
+                      selected: _sort == option,
+                      onSelected: (_) {
+                        setState(() => _sort = option);
+                        _load(silent: false);
+                      },
+                      showCheckmark: false,
+                      backgroundColor: Colors.white,
+                      selectedColor: AppColors.brand,
+                      shape: const StadiumBorder(),
+                      side: const BorderSide(color: AppColors.line),
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: _sort == option ? Colors.white : AppColors.ink,
+                      ),
                     ),
-                  ),
               ],
             ),
           ),
