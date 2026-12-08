@@ -84,21 +84,26 @@ class _CommunityPageState extends State<CommunityPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     final request = ++_request;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await _service.getQuestions(query: _query);
       if (!mounted || request != _request) return;
       setState(() {
         _items = data;
         _loading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted || request != _request) return;
+      // A silent reload that fails keeps the old list instead of showing an error
+      if (silent) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -137,14 +142,18 @@ class _CommunityPageState extends State<CommunityPage> {
     _toast('Question posted');
   }
 
-  void _openThread(Question question) {
-    Navigator.push(
+  Future<void> _openThread(Question question) async {
+    final updated = await Navigator.push<Question>(
       context,
       MaterialPageRoute(
         builder: (_) =>
             QuestionThreadPage(question: question, service: _service),
       ),
     );
+    if (!mounted) return;
+    if (updated != null)
+      _replace(updated); // shows the new vote count right away
+    _load(silent: true); // then pulls the real numbers from the server
   }
 
   void _toast(String message) {
