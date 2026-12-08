@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/garden_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/event_card.dart' show PlantTag;
 
 const _filterNames = {
   'all': 'All',
@@ -597,6 +598,18 @@ class _GardenPageState extends State<GardenPage> {
       width: double.infinity,
       height: height,
       fit: BoxFit.cover,
+      // A soft green box while the photo downloads, then the photo fades in
+      frameBuilder: (context, child, frame, loadedSync) => loadedSync
+          ? child
+          : AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              child: child,
+            ),
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : Container(height: height ?? 180, color: AppColors.brandTint),
       errorBuilder: (_, _, _) => Container(
         height: height ?? 180,
         color: AppColors.brandTint,
@@ -617,10 +630,16 @@ class _GardenPageState extends State<GardenPage> {
             padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 19,
-                  backgroundColor: AppColors.brandTint,
-                  child: Icon(Icons.person, color: AppColors.brand),
+                  backgroundColor: AppColors.brandSoft,
+                  child: Text(
+                    _initial(post['author_name'] ?? post['username']),
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -636,7 +655,7 @@ class _GardenPageState extends State<GardenPage> {
                       Text(
                         '@${post['username'] ?? ''} · ${post['age'] ?? ''}',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.inkSoft,
                         ),
                       ),
@@ -662,13 +681,26 @@ class _GardenPageState extends State<GardenPage> {
                   children: [
                     IconButton(
                       onPressed: () => _like(post),
-                      icon: Icon(
-                        post['is_liked'] == true
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: post['is_liked'] == true
-                            ? AppColors.danger
-                            : AppColors.ink,
+                      tooltip: post['is_liked'] == true ? 'Unlike' : 'Like',
+                      // The heart pops when it changes
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) => ScaleTransition(
+                          scale: CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutBack,
+                          ),
+                          child: child,
+                        ),
+                        child: Icon(
+                          post['is_liked'] == true
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          key: ValueKey(post['is_liked'] == true),
+                          color: post['is_liked'] == true
+                              ? AppColors.danger
+                              : AppColors.ink,
+                        ),
                       ),
                     ),
                     Text('${post['like_count'] ?? 0}'),
@@ -688,19 +720,12 @@ class _GardenPageState extends State<GardenPage> {
                 if ((post['plant_name'] ?? '').toString().isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      '🌱 ${post['plant_name']}',
-                      style: const TextStyle(
-                        color: AppColors.brand,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: PlantTag(name: post['plant_name'].toString()),
                   ),
                 const SizedBox(height: 4),
                 Text(
                   'View all comments',
-                  style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
                 ),
               ],
             ),
@@ -759,21 +784,26 @@ class _GardenPageState extends State<GardenPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'PLANT OF THE WEEK',
+                      'Plant of the week',
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
+                        color: AppColors.inkSoft,
                       ),
                     ),
                     Text(
                       plant['name']?.toString() ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontFamily: titleFont,
+                        fontSize: 20,
+                        color: AppColors.ink,
+                      ),
                     ),
                     Text(
                       plant['short_line']?.toString() ?? '',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ],
                 ),
@@ -934,7 +964,7 @@ class _GardenPageState extends State<GardenPage> {
                             child: ChoiceChip(
                               label: Text(
                                 entry.value,
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 13),
                               ),
                               selected: _filter == entry.key,
                               selectedColor: AppColors.brandSoft,
@@ -1032,4 +1062,10 @@ class _GardenPageState extends State<GardenPage> {
       ),
     );
   }
+}
+
+/// First letter of a name for the avatar circle, or "?" when there is none.
+String _initial(Object? name) {
+  final text = name?.toString().trim() ?? '';
+  return text.isEmpty ? '?' : text[0].toUpperCase();
 }
