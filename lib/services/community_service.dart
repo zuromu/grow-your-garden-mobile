@@ -263,8 +263,9 @@ class CommunityService {
   String? _detail(String body) {
     try {
       final data = jsonDecode(body);
-      if (data is Map && data['detail'] is String)
+      if (data is Map && data['detail'] is String) {
         return data['detail'] as String;
+      }
     } on FormatException {
       // Not JSON
     }
