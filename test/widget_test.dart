@@ -1,29 +1,33 @@
+import 'package:grow_your_garden_mobile/providers/auth_provider.dart';
 import 'package:grow_your_garden_mobile/screens/garden_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grow_your_garden_mobile/main.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Garden Page opens successfully', (WidgetTester tester) async {
-    // Launch the application
-    await tester.pumpWidget(const GrowYourGardenApp());
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    // Verify that the Garden Page is displayed
+  testWidgets('the app opens on the Garden page with the tab bar', (WidgetTester tester) async {
+    // main.dart provides AuthProvider above the app, so the test does too
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => AuthProvider(),
+      child: const GrowYourGardenApp(),
+    ));
+    await tester.pump();
+
+    // The Garden page title and its filter chips
     expect(
-      find.descendant(
-        of: find.byType(GardenPage),
-        matching: find.text('Garden'),
-      ),
+      find.descendant(of: find.byType(GardenPage), matching: find.text('Garden')),
       findsOneWidget,
     );
-    expect(find.text('Community garden'), findsOneWidget);
+    expect(find.text('Vegetables'), findsOneWidget);
 
-    // The tab bar makes the screen shorter, so scroll down to the card first.
-    await tester.scrollUntilVisible(
-      find.text('Plant of the week'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Plant of the week'), findsOneWidget);
+    // The shared tab bar with every module
+    expect(find.byType(NavigationBar), findsOneWidget);
+    for (final tab in ['Events', 'Plants', 'Community', 'You']) {
+      expect(find.text(tab), findsWidgets);
+    }
   });
 }
