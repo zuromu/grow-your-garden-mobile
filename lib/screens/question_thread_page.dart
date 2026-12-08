@@ -224,6 +224,60 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
     }
   }
 
+  Future<void> _editAnswer(Answer answer) async {
+    final saved = await showModalBottomSheet<Answer>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AnswerSheet(
+        service: widget.service,
+        questionId: _question.id,
+        answer: answer,
+      ),
+    );
+    if (saved == null || !mounted) return;
+    _replaceAnswer(saved);
+    _toast('Changes saved');
+  }
+
+  Future<void> _deleteAnswer(Answer answer) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this answer?'),
+        content: const Text(
+          "It will be removed from the thread. This can't be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await widget.service.deleteAnswer(answer.id);
+      if (!mounted) return;
+      setState(() {
+        _answers = [
+          for (final a in _answers)
+            if (a.id != answer.id) a,
+        ];
+        _question = _question.copyWith(answerCount: _question.answerCount - 1);
+      });
+      _toast('Answer deleted');
+    } on ApiException catch (error) {
+      if (mounted) _toast(error.message);
+    }
+  }
+
   Widget _answerSection() {
     if (_loading) {
       return const Padding(
@@ -265,7 +319,12 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
     return Column(
       children: [
         for (final answer in _answers)
-          _AnswerCard(answer: answer, onVote: () => _voteAnswer(answer)),
+          _AnswerCard(
+            answer: answer,
+            onVote: () => _voteAnswer(answer),
+            onEdit: () => _editAnswer(answer),
+            onDelete: () => _deleteAnswer(answer),
+          ),
       ],
     );
   }
@@ -558,10 +617,17 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
 }
 
 class _AnswerCard extends StatelessWidget {
-  const _AnswerCard({required this.answer, required this.onVote});
+  const _AnswerCard({
+    required this.answer,
+    required this.onVote,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final Answer answer;
   final VoidCallback onVote;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -604,6 +670,29 @@ class _AnswerCard extends StatelessWidget {
                     color: AppColors.inkSoft,
                   ),
                 ),
+                if (answer.canEdit || answer.canDelete)
+                  PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(
+                      Icons.more_vert,
+                      size: 20,
+                      color: AppColors.inkSoft,
+                    ),
+                    onSelected: (value) =>
+                        value == 'edit' ? onEdit() : onDelete(),
+                    itemBuilder: (_) => [
+                      if (answer.canEdit)
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      if (answer.canDelete)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete',
+                            style: TextStyle(color: AppColors.danger),
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -653,10 +742,15 @@ class _AnswerCard extends StatelessWidget {
 
 /// The "Your answer" sheet. Pops with the new Answer when it is posted.
 class _AnswerSheet extends StatefulWidget {
-  const _AnswerSheet({required this.service, required this.questionId});
+  const _AnswerSheet({
+    required this.service,
+    required this.questionId,
+    this.answer,
+  });
 
   final CommunityService service;
   final int questionId;
+  final Answer? answer; // null = writing, set = editing
 
   @override
   State<_AnswerSheet> createState() => _AnswerSheetState();
@@ -666,6 +760,14 @@ class _AnswerSheetState extends State<_AnswerSheet> {
   final _controller = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  bool get _editing => widget.answer != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.text = widget.answer?.body ?? '';
+  }
 
   @override
   void dispose() {
@@ -684,7 +786,9 @@ class _AnswerSheetState extends State<_AnswerSheet> {
       _error = null;
     });
     try {
-      final answer = await widget.service.createAnswer(widget.questionId, text);
+      final answer = _editing
+          ? await widget.service.updateAnswer(widget.answer!.id, text)
+          : await widget.service.createAnswer(widget.questionId, text);
       if (!mounted) return;
       Navigator.pop(context, answer);
     } on ApiException catch (error) {
