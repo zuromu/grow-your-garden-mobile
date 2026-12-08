@@ -41,6 +41,14 @@ ThemeData buildAppTheme() {
       centerTitle: false,
       titleTextStyle: TextStyle(fontFamily: titleFont, fontSize: 32, color: AppColors.ink),
     ),
+    // One page transition for every module: the new page fades in and slides up a little
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    }),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,

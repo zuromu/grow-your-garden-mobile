@@ -19,13 +19,23 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.47.9
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --release
+      # Never release an APK from code that fails the checks
+      - run: flutter analyze
+      - run: flutter test
+      # The tag (v1.2.0) becomes the version shown in Android settings
+      - run: |
+          name="${GITHUB_REF_NAME#v}"
+          flutter build apk --release --build-name="${name%%-*}" --build-number="${{ github.run_number }}"
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk grow-your-garden.apk
-          gh release create "$GITHUB_REF_NAME" grow-your-garden.apk --title "$GITHUB_REF_NAME" --generate-notes
+          # Tags with a dash (like v1.0.0-test) become pre-releases
+          extra=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then extra="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" grow-your-garden.apk --title "$GITHUB_REF_NAME" --generate-notes $extra
