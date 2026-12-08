@@ -6,7 +6,7 @@
 
 The Flutter app for our website [Grow Your Garden](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id). It has the same six modules as the website and reads and saves everything through the website's REST API, so the app and the website always show the same gardens, events, plants and questions.
 
-**Quick links:** [Figma](https://www.figma.com/design/Rgarm0NKaaezYTwWCWxCSb/?node-id=0-1) · [Website (PWS)](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id) · [Website repo](https://github.com/WilliamJesUI/Group-1-KKI) · APK (coming) · Promo video (coming)
+**Quick links:** [Figma](https://www.figma.com/design/Rgarm0NKaaezYTwWCWxCSb/?node-id=0-1) · [Website (PWS)](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id) · [Website repo](https://github.com/WilliamJesUI/Group-1-KKI) · [Download the APK](https://github.com/zuromu/grow-your-garden-mobile/releases/latest) · Promo video (coming)
 
 ## Contents
 
@@ -15,10 +15,10 @@ The Flutter app for our website [Grow Your Garden](https://william-jesiel-growyo
 3. [Modules and who does what](#3-modules-and-who-does-what)
 4. [User roles](#4-user-roles)
 5. [How the app is built](#5-how-the-app-is-built)
-6. [Design](#6-design)
+6. [Design and screenshots](#6-design-and-screenshots)
 7. [The API the app talks to](#7-the-api-the-app-talks-to)
 8. [Running it](#8-running-it)
-9. [Tests and checks](#9-tests-and-checks)
+9. [Tests, CI and releases](#9-tests-ci-and-releases)
 10. [Git flow](#10-git-flow)
 11. [Adding your module to the app](#11-adding-your-module-to-the-app)
 12. [Credits](#12-credits)
@@ -50,10 +50,10 @@ Everyone keeps the module they built on the website. For the app, each person wr
 |---|---|---|---|
 | **Profile and Authentication** | Sarah | Register, log in, log out, view and edit your profile, pick favorite plants | Token login is ready (`AuthProvider`), screens coming |
 | **Achievement System** | Meuthia | See your badges, milestones and streaks, claim new ones, filter by plant | Coming |
-| **Garden Page** | Veronika | Scroll the garden feed, filter by plant, plant of the week, upcoming events, daily tip | Feed, filters and overview work. Posting, likes and comments coming |
+| **Garden Page** | Veronika | Scroll the garden feed, filter by plant, plant of the week, upcoming events, daily tip | Feed, filters, plant of the week, posting, likes and comments work |
 | **Plant Event** | Ahmad | Browse and search events, event details, RSVP, host, edit and delete your own events | Done |
-| **Encyclopedia / Plant Directory** | Albhero | Browse and search plants and care guides, make your own plant collections | Coming |
-| **Community Q&A Forum** | William | Ask and answer gardening questions, vote, filter by plant | API in review, screens coming |
+| **Encyclopedia / Plant Directory** | Albhero | Browse and search plants and care guides, make your own plant collections | Browse, search, filters, plant details with care guide, related events and garden posts, collections work |
+| **Community Q&A Forum** | William | Ask and answer gardening questions, vote, filter by plant | Questions, answers, voting, search and sorting work |
 
 ## 4. User Roles
 
@@ -103,7 +103,7 @@ widget  ->  provider  ->  service  ->  REST endpoint (PWS)  ->  Django view  -> 
 - Hosting an event is a 3 step form (Basics, When, Details) that stays above the keyboard and checks every field before sending.
 - Every finished page has real loading, empty and error states.
 
-## 6. Design
+## 6. Design and Screenshots
 
 The design was made in Figma first, then built in Flutter. It is a mobile version of the website's design system, with a bottom tab bar, soft white cards and pill buttons. The Figma file has 168 mobile screens (including empty, loading, error and dark mode states) and a clickable prototype.
 
@@ -115,6 +115,18 @@ The design was made in Figma first, then built in Flutter. It is a mobile versio
 | **Profile** | **Community** | **Achievements** |
 | ![Profile design](docs/design/profile.png) | ![Community design](docs/design/community.png) | ![Achievements design](docs/design/achievements.png) |
 
+Every screen in Figma also has its edge cases drawn: loading, empty, error, offline, logged out, form errors and long text.
+
+**The real app** (screenshots from a phone sized window, live data from PWS):
+
+| Garden | Events | Event details |
+|---|---|---|
+| ![Garden screen](docs/screenshots/garden.jpg) | ![Events screen](docs/screenshots/events.jpg) | ![Event details screen](docs/screenshots/event-detail.jpg) |
+| **Plants** | **Plant details** | **Community** |
+| ![Plants screen](docs/screenshots/plants.jpg) | ![Plant details screen](docs/screenshots/plant-detail.jpg) | ![Community screen](docs/screenshots/community.jpg) |
+
+**Motion.** Pages fade forward when you open them, tabs cross fade, plant photos fly from the card into the details page, images fade in over a soft placeholder, lists show skeletons while loading and the like heart pops.
+
 Fonts: DM Serif Display for titles and Nunito Sans for text. Main colors: green `#17653B`, soft green `#BEFFB8`, page `#EEF0EA`, ink `#17241B`.
 
 ## 7. The API the app talks to
@@ -125,11 +137,11 @@ The API lives in the website repo, [WilliamJesUI/Group-1-KKI](https://github.com
 |---|---|
 | Login token | `POST /api/token/` |
 | Profile and Authentication | `POST /api/register/`, `POST /api/login/`, `POST /api/logout/`, `GET/PATCH/PUT/DELETE /api/profile/`, `GET /api/profile/<username>/` |
-| Garden Page | `GET /garden/api/posts/`, `GET /garden/api/overview/` |
+| Garden Page | `GET/POST /garden/api/posts/`, `GET/PUT/DELETE /garden/api/posts/<id>/`, `POST /garden/api/posts/<id>/like/`, `GET/POST /garden/api/posts/<id>/comments/`, `DELETE /garden/api/comments/<id>/`, `GET /garden/api/overview/` |
 | Plant Event | `GET/POST /events/api/`, `GET/PUT/PATCH/DELETE /events/api/<id>/`, `POST /events/api/<id>/rsvp/`, `GET /events/api/plants/` |
-| Community Q&A Forum | in review |
+| Community Q&A Forum | `/community/api/v1/questions/`, `/community/api/v1/answers/`, voting, `/community/api/v1/plants/` |
 | Achievement System | coming |
-| Encyclopedia | coming |
+| Encyclopedia | `GET /encyclopedia/api/v1/plants/`, `GET /encyclopedia/api/v1/plants/<slug>/`, `/encyclopedia/api/v1/collections/` |
 
 - **Docs:** the API has automatic documentation (Swagger) at `/api/docs/` on the website.
 - **Rate limiting:** anonymous clients get 1000 requests per hour and logged in users 5000. Over the limit the API answers `429`.
@@ -169,9 +181,9 @@ On the Android emulator use `http://10.0.2.2:8000` instead of `localhost`.
 flutter build apk --release
 ```
 
-The file is `build/app/outputs/flutter-apk/app-release.apk`. Pushing a tag like `v1.0.0` builds it on GitHub and attaches it to a Release (see `.github/workflows/release-apk.yml`).
+The file is `build/app/outputs/flutter-apk/app-release.apk`.
 
-## 9. Tests and Checks
+## 9. Tests, CI and Releases
 
 ```bash
 flutter analyze
@@ -179,7 +191,11 @@ flutter test
 ```
 
 - The tests cover the models, the services (with a fake server), the providers and the pages (loading, empty, error, forms, RSVP, offline, phone and tablet layouts).
-- GitHub Actions runs `flutter analyze` and `flutter test` on every pull request and every push to `main` (`.github/workflows/flutter.yml`).
+- GitHub Actions runs `flutter analyze` and `flutter test` with coverage on every pull request and every push to `main`, and builds an APK you can download from the run (`.github/workflows/flutter.yml`).
+- **Releases.** Pushing a tag like `v1.0.0` runs the checks again, builds the release APK and attaches it to a [GitHub Release](https://github.com/zuromu/grow-your-garden-mobile/releases) (`.github/workflows/release-apk.yml`). Tags with a dash, like `v1.0.0-rc1`, become pre-releases.
+- **Bitrise.** `bitrise.yml` runs the same checks and builds the APK on Bitrise for every tag and push to `main`.
+- **Signing.** The release APK is signed with our own key when the keystore secrets are set (`GYG_KEYSTORE_*` on GitHub, the Code signing tab on Bitrise). Without them it falls back to the debug key, so the build never breaks.
+- Flutter is pinned to 3.47.9 in CI so the Android build tools match the project.
 - Tests never use the real internet. They use `MockClient` from the `http` package and fake `shared_preferences`.
 
 ## 10. Git Flow
