@@ -52,6 +52,17 @@ class EventCover extends StatelessWidget {
               height: height,
               width: double.infinity,
               fit: BoxFit.cover,
+              // Soft green while the photo downloads, then it fades in
+              frameBuilder: (context, child, frame, sync) => sync
+                  ? child
+                  : AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                      child: child,
+                    ),
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : Container(height: height, color: eventTint),
               errorBuilder: (context, error, stack) => placeholder,
             ),
     );
