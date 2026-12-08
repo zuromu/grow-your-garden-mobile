@@ -62,16 +62,20 @@ class _EncyclopediaPlantCollectionPageState extends State<EncyclopediaPlantColle
     ]),
     body: RefreshIndicator(onRefresh: _reload, child: FutureBuilder<List<Map<String, dynamic>>>(future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
         if (snapshot.hasError) return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(snapshot.error.toString()))]);
         final collections = snapshot.data ?? [];
-        if (collections.isEmpty) return ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Separate lists for different spaces, seasons or plans.\nOnly you can see them.', style: TextStyle(color: AppColors.inkSoft, fontSize: 12)),
-          const SizedBox(height: 28),
-          Center(child: Text(context.read<AuthProvider>().token == null
-            ? 'Log in to view your private collections.'
-            : 'No collections yet. Create your first one.')),
-        ]);
+        if (collections.isEmpty) {
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            const Text('Separate lists for different spaces, seasons or plans.\nOnly you can see them.', style: TextStyle(color: AppColors.inkSoft, fontSize: 12)),
+            const SizedBox(height: 28),
+            Center(child: Text(context.read<AuthProvider>().token == null
+              ? 'Log in to view your private collections.'
+              : 'No collections yet. Create your first one.')),
+          ]);
+        }
         return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
           const Text('Separate lists for different spaces, seasons or plans.\nOnly you can see them.',
             style: TextStyle(color: AppColors.inkSoft, fontSize: 12, height: 1.35)),
@@ -94,7 +98,7 @@ class _CollectionCard extends StatelessWidget {
       final path = plant?['thumb_image_url']?.toString() ?? '';
       return SizedBox(width: 40, height: 44, child: path.isEmpty ? Container(color: AppColors.brandTint,
         child: const Icon(Icons.spa, color: AppColors.brand)) : Image.network(service.imageUrl(path), fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, color: AppColors.brand))));
+        errorBuilder: (_, _, _) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, color: AppColors.brand))));
     }
     return Card(margin: const EdgeInsets.only(bottom: 10), color: Colors.white, child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

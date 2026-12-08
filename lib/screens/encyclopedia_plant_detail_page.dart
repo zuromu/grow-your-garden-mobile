@@ -72,7 +72,7 @@ class _EncyclopediaPlantDetailPageState extends State<EncyclopediaPlantDetailPag
       return CustomScrollView(slivers: [
         SliverToBoxAdapter(child: SizedBox(height: 330, child: Stack(fit: StackFit.expand, children: [
           image.isEmpty ? Container(color: AppColors.brandTint) : Image.network(image, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, size: 60))),
+            errorBuilder: (_, _, _) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, size: 60))),
           Positioned(left: 16, top: MediaQuery.paddingOf(context).top + 8, child: _CircleButton(icon: Icons.arrow_back, onTap: () => Navigator.pop(context))),
           Positioned(right: 16, top: MediaQuery.paddingOf(context).top + 8, child: _CircleButton(icon: Icons.share_outlined,
             onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plant sharing is coming soon.')))),)

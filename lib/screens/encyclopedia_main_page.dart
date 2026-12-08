@@ -51,8 +51,9 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
   }
 
   Future<void> _refresh() async {
-    await _plants.load();
     final token = context.read<AuthProvider>().token;
+    await _plants.load();
+    if (!mounted) return;
     setState(() => _collectionsFuture = token == null
         ? Future.value(<Map<String, dynamic>>[])
         : PlantService(token: token).getCollections());
@@ -109,13 +110,17 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
           ]),
           SizedBox(height: 72, child: FutureBuilder<List<Map<String, dynamic>>>(
             future: _collectionsFuture, builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: LinearProgressIndicator());
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: LinearProgressIndicator());
+              }
               final collections = snapshot.data ?? [];
-              if (collections.isEmpty) return Align(alignment: Alignment.centerLeft, child: Text(
-                context.read<AuthProvider>().token == null ? 'Log in to view your collections' : 'No collections yet. Tap See all to create one.',
-                style: const TextStyle(color: AppColors.inkSoft, fontSize: 12)));
+              if (collections.isEmpty) {
+                return Align(alignment: Alignment.centerLeft, child: Text(
+                  context.read<AuthProvider>().token == null ? 'Log in to view your collections' : 'No collections yet. Tap See all to create one.',
+                  style: const TextStyle(color: AppColors.inkSoft, fontSize: 12)));
+              }
               return ListView.separated(scrollDirection: Axis.horizontal, itemCount: collections.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (context, index) {
+                separatorBuilder: (_, _) => const SizedBox(width: 8), itemBuilder: (context, index) {
                   final collection = collections[index];
                   final plants = (collection['plants'] as List? ?? []);
                   final first = plants.isEmpty ? null : Map<String, dynamic>.from(plants.first as Map);

@@ -24,7 +24,7 @@ class PlantCard extends StatelessWidget {
           Stack(children: [
             SizedBox(height: 132, width: double.infinity, child: photo.isEmpty
               ? Container(color: AppColors.brandTint, child: const Icon(Icons.local_florist, size: 42, color: AppColors.brand))
-              : Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(
+              : Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(
                   color: AppColors.brandTint, child: const Icon(Icons.local_florist, size: 42, color: AppColors.brand))),
             ),
             Positioned(right: 8, top: 8, child: Container(
