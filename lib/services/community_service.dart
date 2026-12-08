@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/question.dart';
+import '../models/answer.dart';
 import 'event_service.dart'; // for ApiException and baseUrl
 
 /// A plant the user can pick for a question. (Not the same as PlantChoice in
@@ -49,6 +50,25 @@ class CommunityService {
     final data = jsonDecode(response.body) as List;
     return data
         .map((item) => Question.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Answers for one question. filter is "most_helpful" or "newest".
+  Future<List<Answer>> getAnswers(
+    int questionId, {
+    String filter = 'most_helpful',
+  }) async {
+    final response = await _send(
+      () => _client.get(
+        _uri('/community/api/v1/questions/$questionId/answers/', {
+          'filter': filter,
+        }),
+        headers: _headers,
+      ),
+    );
+    final data = jsonDecode(response.body) as List;
+    return data
+        .map((item) => Answer.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
