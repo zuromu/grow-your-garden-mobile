@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/event.dart';
 import '../services/event_service.dart';
@@ -227,6 +228,21 @@ class _EventDetailPageState extends State<EventDetailPage> {
               const SizedBox(height: 12),
               _tile(Icons.calendar_today_outlined, longDate(event.startTime), eventTimeRange(event)),
               _tile(Icons.place_outlined, event.location, null),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.event_available_outlined, size: 18, color: eventBrand),
+                    label: const Text('Add to calendar'),
+                    onPressed: () => _open(_calendarUrl(event)),
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.map_outlined, size: 18, color: eventBrand),
+                    label: const Text('Open in Maps'),
+                    onPressed: () => _open(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': event.location})),
+                  ),
+                ],
+              ),
               const Divider(height: 32),
               const Text('About this event', style: _heading),
               const SizedBox(height: 8),
@@ -256,6 +272,32 @@ class _EventDetailPageState extends State<EventDetailPage> {
         ),
       ],
     );
+  }
+
+  // Opens a link in the phone's browser or Maps app
+  Future<void> _open(Uri url) async {
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't open that link.")));
+    }
+  }
+
+  // A Google Calendar "new event" link filled in from the event
+  Uri _calendarUrl(Event event) {
+    String stamp(DateTime d) {
+      final u = d.toUtc();
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${u.year}${two(u.month)}${two(u.day)}T${two(u.hour)}${two(u.minute)}${two(u.second)}Z';
+    }
+
+    final end = event.endTime ?? event.startTime.add(const Duration(hours: 2));
+    return Uri.https('calendar.google.com', '/calendar/render', {
+      'action': 'TEMPLATE',
+      'text': event.name,
+      'dates': '${stamp(event.startTime)}/${stamp(end)}',
+      'location': event.location,
+      'details': event.description,
+    });
   }
 
   static const _heading = TextStyle(fontFamily: titleFont, fontSize: 20, color: eventInk);
