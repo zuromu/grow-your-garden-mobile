@@ -1,0 +1,53 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'plant.dart';
+
+Plant _$PlantFromJson(Map<String, dynamic> json) => Plant(
+      id: (json['id'] as num).toInt(),
+      name: json['name'] as String? ?? '',
+      slug: json['slug'] as String? ?? '',
+      scientificName: json['scientific_name'] as String? ?? '',
+      family: json['family'] as String? ?? '',
+      category: json['category'] as String? ?? '',
+      categoryLabel: json['category_label'] as String? ?? 'Plant',
+      difficulty: json['difficulty'] as String? ?? '',
+      sunlight: json['sunlight'] as String? ?? '',
+      watering: json['watering'] as String? ?? '',
+      wateringEvery: json['watering_every'] as String? ?? '',
+      cycle: json['cycle'] as String? ?? '',
+      careEstimated: json['care_estimated'] as bool? ?? false,
+      description: json['description'] as String? ?? '',
+      descriptionUrl: json['description_url'] as String? ?? '',
+      imageUrl: json['image_url'] as String? ?? '',
+      cardImageUrl: json['card_image_url'] as String? ?? '',
+      thumbImageUrl: json['thumb_image_url'] as String? ?? '',
+      imageCredit: json['image_credit'] as String? ?? '',
+      imageCreditUrl: json['image_credit_url'] as String? ?? '',
+      trefleId: (json['trefle_id'] as num?)?.toInt(),
+      infoSource: json['info_source'] as String? ?? '',
+    );
+
+Map<String, dynamic> _$PlantToJson(Plant instance) => <String, dynamic>{
+      'id': instance.id,
+      'name': instance.name,
+      'slug': instance.slug,
+      'scientific_name': instance.scientificName,
+      'family': instance.family,
+      'category': instance.category,
+      'category_label': instance.categoryLabel,
+      'difficulty': instance.difficulty,
+      'sunlight': instance.sunlight,
+      'watering': instance.watering,
+      'watering_every': instance.wateringEvery,
+      'cycle': instance.cycle,
+      'care_estimated': instance.careEstimated,
+      'description': instance.description,
+      'description_url': instance.descriptionUrl,
+      'image_url': instance.imageUrl,
+      'card_image_url': instance.cardImageUrl,
+      'thumb_image_url': instance.thumbImageUrl,
+      'image_credit': instance.imageCredit,
+      'image_credit_url': instance.imageCreditUrl,
+      'trefle_id': instance.trefleId,
+      'info_source': instance.infoSource,
+    };

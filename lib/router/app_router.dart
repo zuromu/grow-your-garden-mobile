@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../screens/coming_soon_page.dart';
 import '../screens/events_page.dart';
 import '../screens/garden_page.dart';
+import '../screens/encyclopedia_main_page.dart';
+import '../screens/encyclopedia_plant_detail_page.dart';
+import '../screens/encyclopedia_plant_collection_page.dart';
 import '../widgets/app_shell.dart';
 
 final appRouter = GoRouter(
@@ -21,8 +24,7 @@ final appRouter = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/plants',
-            builder: (context, state) =>
-                const ComingSoonPage(title: 'Plants', icon: Icons.local_florist),
+            builder: (context, state) => const EncyclopediaMainPage(),
           ),
         ]),
         StatefulShellBranch(routes: [
@@ -41,5 +43,9 @@ final appRouter = GoRouter(
         ]),
       ],
     ),
+    GoRoute(path: '/encyclopedia/plants/:slug', builder: (context, state) =>
+      EncyclopediaPlantDetailPage(slug: state.pathParameters['slug']!)),
+    GoRoute(path: '/encyclopedia/collections', builder: (context, state) =>
+      const EncyclopediaPlantCollectionPage()),
   ],
 );
