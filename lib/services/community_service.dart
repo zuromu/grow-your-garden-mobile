@@ -116,6 +116,21 @@ class CommunityService {
     );
   }
 
+  /// Toggles your vote on an answer ("Helpful"). Same reply as voteQuestion.
+  Future<VoteResult> voteAnswer(int id) async {
+    final response = await _send(
+      () => _client.post(
+        _uri('/community/api/v1/answers/$id/vote/'),
+        headers: _headers,
+      ),
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return VoteResult(
+      voted: data['voted'] as bool,
+      voteCount: data['vote_count'] as int,
+    );
+  }
+
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('${EventService.baseUrl}$path').replace(queryParameters: query);
 
