@@ -591,8 +591,9 @@ class _GardenPageState extends State<GardenPage> {
 
   Widget _image(String url, {double? height}) => ClipRRect(
     borderRadius: BorderRadius.circular(14),
+    // PWS sends photo links as http://, which phones and browsers block, so ask for https://
     child: Image.network(
-      url,
+      url.startsWith('http://') ? url.replaceFirst('http://', 'https://') : url,
       width: double.infinity,
       height: height,
       fit: BoxFit.cover,
