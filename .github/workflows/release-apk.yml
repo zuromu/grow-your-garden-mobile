@@ -26,6 +26,22 @@ jobs:
       # Never release an APK from code that fails the checks
       - run: flutter analyze
       - run: flutter test
+      # Sign with the team's release key when the secrets are set (debug key otherwise)
+      - name: Load the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GYG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GYG_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GYG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GYG_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No release key secret, using the debug key"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "GYG_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "GYG_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "GYG_KEY_ALIAS=$KEY_ALIAS"
+            echo "GYG_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       # The tag (v1.2.0) becomes the version shown in Android settings
       - run: |
           name="${GITHUB_REF_NAME#v}"
