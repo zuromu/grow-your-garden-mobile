@@ -29,11 +29,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // CI (GitHub Actions, Bitrise) signs the release APK with the team's release key.
+    // The key and its passwords come from secrets, never from the repo.
+    // Without them (a laptop build) the debug key is used, so `flutter run --release` still works.
+    val releaseKeystore = System.getenv("GYG_KEYSTORE_PATH")
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("GYG_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GYG_KEY_ALIAS")
+                keyPassword = System.getenv("GYG_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 }

@@ -36,6 +36,19 @@ workflows:
                 flutter pub get
                 flutter analyze
                 flutter test
+      - script@1:
+          title: Load the release key
+          # Upload the keystore under Workflow Editor > Code signing > Android keystore.
+          # Bitrise then sets the BITRISEIO_ANDROID_KEYSTORE_* variables used here.
+          inputs:
+            - content: |
+                set -e
+                if [ -z "$BITRISEIO_ANDROID_KEYSTORE_URL" ]; then echo "No keystore uploaded, using the debug key"; exit 0; fi
+                curl -sSfL -o "$BITRISE_SOURCE_DIR/release.jks" "$BITRISEIO_ANDROID_KEYSTORE_URL"
+                envman add --key GYG_KEYSTORE_PATH --value "$BITRISE_SOURCE_DIR/release.jks"
+                envman add --key GYG_KEYSTORE_PASSWORD --value "$BITRISEIO_ANDROID_KEYSTORE_PASSWORD" --sensitive
+                envman add --key GYG_KEY_ALIAS --value "$BITRISEIO_ANDROID_KEYSTORE_ALIAS"
+                envman add --key GYG_KEY_PASSWORD --value "$BITRISEIO_ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD" --sensitive
       - flutter-build@0:
           inputs:
             - project_location: $BITRISE_SOURCE_DIR
