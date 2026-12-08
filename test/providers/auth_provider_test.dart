@@ -13,8 +13,9 @@ void main() {
   test('login saves the token and logout clears it', () async {
     final auth = AuthProvider(
       client: MockClient((request) async {
-        expect(request.url.path, '/api/token/');
-        return http.Response(jsonEncode({'token': 'abc123'}), 200);
+        if (request.url.path == '/api/logout/') return http.Response('', 204);
+        expect(request.url.path, '/api/login/');
+        return http.Response(jsonEncode({'token': 'abc123', 'user': {}}), 200);
       }),
     );
 
@@ -36,12 +37,92 @@ void main() {
   test('wrong password throws and stays logged out', () async {
     final auth = AuthProvider(
       client: MockClient((request) async => http.Response(
-            jsonEncode({'non_field_errors': ['Unable to log in with provided credentials.']}),
+            jsonEncode({'non_field_errors': ['Wrong username or password. Please try again.']}),
             400,
           )),
     );
 
     await expectLater(auth.login('ben', 'wrong'), throwsA(isA<ApiException>()));
     expect(auth.isLoggedIn, false);
+  });
+
+  test('register saves the token like a login', () async {
+    final auth = AuthProvider(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/register/');
+        return http.Response(jsonEncode({'token': 'new-token', 'user': {}}), 201);
+      }),
+    );
+
+    await auth.register(
+      username: 'ben',
+      email: 'ben@mail.com',
+      password: 'tomatoes123',
+      confirmPassword: 'tomatoes123',
+      agreed: true,
+    );
+    expect(auth.token, 'new-token');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('auth_token'), 'new-token');
+  });
+
+  test('load marks the provider ready', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'saved'});
+    final auth = AuthProvider();
+    expect(auth.isReady, false);
+    await auth.load();
+    expect(auth.isReady, true);
+    expect(auth.token, 'saved');
+  });
+
+  test('expireSession forgets the token without calling the server', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'old'});
+    final auth = AuthProvider(client: MockClient((request) async => throw StateError('no calls expected')));
+    await auth.load();
+
+    await auth.expireSession();
+    expect(auth.isLoggedIn, false);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('auth_token'), isNull);
+  });
+
+  test('logout still works when the server cannot be reached', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'old'});
+    final auth = AuthProvider(client: MockClient((request) async => throw http.ClientException('offline')));
+    await auth.load();
+
+    await auth.logout();
+    expect(auth.isLoggedIn, false);
+  });
+
+  test('deleteAccount logs out after the server agrees', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'old'});
+    final auth = AuthProvider(
+      client: MockClient((request) async {
+        expect(request.method, 'DELETE');
+        return http.Response('', 204);
+      }),
+    );
+    await auth.load();
+
+    await auth.deleteAccount(password: 'tomatoes123', confirmed: true);
+    expect(auth.isLoggedIn, false);
+  });
+
+  test('a refused deleteAccount keeps the login', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'old'});
+    final auth = AuthProvider(
+      client: MockClient((request) async => http.Response(
+            jsonEncode({'password': ["That password isn't right. Please try again."]}),
+            400,
+          )),
+    );
+    await auth.load();
+
+    await expectLater(
+      auth.deleteAccount(password: 'nope', confirmed: true),
+      throwsA(isA<ApiException>()),
+    );
+    expect(auth.isLoggedIn, true);
   });
 }

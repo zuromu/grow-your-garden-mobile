@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/plant.dart';
 import 'event_service.dart';
+import '../models/profile.dart';
 
 class PlantApiException implements Exception {
   const PlantApiException(this.message, {this.statusCode});
@@ -29,7 +30,9 @@ class PlantService {
       };
 
   Uri _uri(String path, [Map<String, String>? query]) =>
-      Uri.parse('$baseUrl$path').replace(queryParameters: query);
+    Uri.parse('$baseUrl$path').replace(
+      queryParameters: (query != null && query.isNotEmpty) ? query : null,
+    );
 
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     final http.Response response;
@@ -92,6 +95,15 @@ class PlantService {
     await _send(() => _client.post(
       _uri('/encyclopedia/api/v1/collections/$collectionId/plants/$slug/'), headers: _headers,
     ));
+  }
+
+  Future<List<PlantRef>> getPlantRefs() async {
+    final data = await _send(
+      () => _client.get(_uri('/encyclopedia/api/v1/plants/'), headers: _headers),
+    );
+    return (data as List<dynamic>)
+        .map((item) => PlantRef.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
   }
 
   String imageUrl(String path) {

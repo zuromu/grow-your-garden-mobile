@@ -1,18 +1,92 @@
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 
-import '../screens/coming_soon_page.dart';
 import '../screens/community_page.dart';
 import '../screens/events_page.dart';
+import '../screens/delete_account_page.dart';
+import '../screens/edit_profile_page.dart';
+import '../screens/favorite_plant_page.dart';
 import '../screens/garden_page.dart';
+import '../screens/login_page.dart';
+import '../screens/profile_page.dart';
+import '../screens/public_profile_page.dart';
+import '../screens/register_page.dart';
+import '../screens/settings_page.dart';
+import 'routes.dart';
 import '../screens/encyclopedia_main_page.dart';
 import '../screens/encyclopedia_plant_detail_page.dart';
 import '../screens/encyclopedia_plant_collection_page.dart';
 import '../widgets/app_shell.dart';
 
-final appRouter = GoRouter(
+/// The app's routes. Pass the AuthProvider so the router follows the session:
+/// someone who logs in leaves the login and register pages for the You tab.
+/// Guests can browse every tab, so nothing else is blocked.
+GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
   initialLocation: '/garden',
+  refreshListenable: auth,
+  redirect: (context, state) {
+    final onAuthPage = state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.register;
+    if (auth != null && auth.isLoggedIn && onAuthPage) return AppRoutes.you;
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: AppRoutes.login,
+      builder: (context, state) => LoginPage(
+        initialMessage: state.extra is String ? state.extra as String : null,
+        onLogin: (username, password) async {
+          await context.read<AuthProvider>().login(username, password);
+          if (context.mounted) context.go(AppRoutes.you);
+        },
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.register,
+      builder: (context, state) => RegisterPage(
+        onRegister: (data) async {
+          await context.read<AuthProvider>().register(
+                username: data.username,
+                email: data.email,
+                password: data.password,
+                confirmPassword: data.confirmPassword,
+                agreed: data.agreed,
+              );
+          if (context.mounted) context.go(AppRoutes.you);
+        },
+      ),
+    ),
+    GoRoute(path: AppRoutes.settings, builder: (context, state) => const SettingsPage()),
+    GoRoute(
+      path: AppRoutes.profilePattern,
+      builder: (context, state) => PublicProfilePage(username: state.pathParameters['username']!),
+    ),
+    GoRoute(
+      path: AppRoutes.editProfile,
+      builder: (context, state) {
+        final profile = context.read<ProfileProvider>().profile;
+        // Opened with no profile loaded (a reload on web, say): back to the You tab.
+        if (profile == null) return const ProfilePage();
+        return EditProfilePage(profile: profile);
+      },
+    ),
+    GoRoute(path: AppRoutes.favoritePlant, builder: (context, state) => const FavoritePlantPage()),
+    GoRoute(
+      path: AppRoutes.deleteAccount,
+      builder: (context, state) => DeleteAccountPage(
+        onDelete: (password, confirmed) async {
+          await context.read<AuthProvider>().deleteAccount(password: password, confirmed: confirmed);
+          if (context.mounted) {
+            context.go(
+              AppRoutes.login,
+              extra: "Your account is gone. You're always welcome back in the garden.",
+            );
+          }
+        },
+      ),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
@@ -54,7 +128,7 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/you',
               builder: (context, state) =>
-                  const ComingSoonPage(title: 'You', icon: Icons.person),
+                  const ProfilePage(),
             ),
           ],
         ),
@@ -66,3 +140,5 @@ final appRouter = GoRouter(
       const EncyclopediaPlantCollectionPage()),
   ],
 );
+
+final appRouter = createAppRouter();
