@@ -27,12 +27,10 @@ class ProfileProvider extends ChangeNotifier {
   Profile? get profile => _profile;
   String? get error => _error;
 
-  ProfileService get _service =>
-      ProfileService(client: _client, token: _auth.token);
+  ProfileService get _service => ProfileService(client: _client, token: _auth.token);
 
   void _onAuthChanged() {
-    if (!_auth.isLoggedIn &&
-        (_profile != null || _status != ProfileStatus.idle)) {
+    if (!_auth.isLoggedIn && (_profile != null || _status != ProfileStatus.idle)) {
       _profile = null;
       _error = null;
       _status = ProfileStatus.idle;
@@ -77,23 +75,23 @@ class ProfileProvider extends ChangeNotifier {
     }
   }
 
+  /// Saves text fields and optional profile/banner image files in one PATCH.
   Future<void> updateWithImages(
     Map<String, dynamic> changes, {
     XFile? picture,
+    XFile? banner,
   }) async {
     try {
       _profile = await _service.updateProfileWithImages(
         changes: changes,
         picture: picture,
+        banner: banner,
       );
-
       _status = ProfileStatus.ready;
       _error = null;
       notifyListeners();
     } on ApiException catch (error) {
-      if (error.statusCode == 401) {
-        await _auth.expireSession();
-      }
+      if (error.statusCode == 401) await _auth.expireSession();
       rethrow;
     }
   }

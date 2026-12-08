@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/profile_avatar.dart';
 
 const _softGreen = Color(0xFFC3F5BA);
+const _streakYellow = Color(0xFFF4E4A6);
 
 /// The You tab. Guests get a log in prompt, gardeners get their profile.
 class ProfilePage extends StatelessWidget {
@@ -177,6 +178,9 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView> {
   int _tab = 0;
 
+  // TODO: read the streak from the API once the Profile model has it.
+  int get _dayStreak => 0;
+
   Future<void> _share() async {
     final link = '${EventService.baseUrl}/profile/${widget.profile.username}/';
     await Clipboard.setData(ClipboardData(text: link));
@@ -247,12 +251,16 @@ class _ProfileViewState extends State<ProfileView> {
             child: Row(
               children: [
                 Expanded(child: _Stat(value: profile.stats.posts, label: 'Posts')),
-                Expanded(child: _Stat(value: profile.stats.appreciations, label: 'Appreciations')),
-                Expanded(child: _Stat(value: profile.stats.badges, label: 'Achievements')),
+                Expanded(child: _Stat(value: profile.stats.badges, label: 'Badges')),
+                Expanded(child: _Stat(value: _dayStreak, label: 'Day streak')),
               ],
             ),
           ),
         ),
+        if (profile.isOwner) ...[
+          const SizedBox(height: 16),
+          _StreakCard(streak: _dayStreak),
+        ],
         const SizedBox(height: 16),
         _TabPills(
           labels: const ['Posts', 'Badges', 'About'],
@@ -338,6 +346,67 @@ class _Stat extends StatelessWidget {
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(fontSize: 13, color: AppColors.inkSoft)),
       ],
+    );
+  }
+}
+
+/// Yellow card with the streak count and the week so far.
+class _StreakCard extends StatelessWidget {
+  const _StreakCard({required this.streak});
+
+  final int streak;
+
+  static const _days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final checked = streak.clamp(0, 7);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: _streakYellow, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('$streak', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 40)),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('day streak', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    SizedBox(height: 2),
+                    Text('Check in tomorrow to keep it going.', style: TextStyle(fontSize: 13, color: AppColors.ink)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.wb_sunny_outlined, color: AppColors.ink),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < _days.length; i++)
+                Column(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < checked ? AppColors.brand : Colors.white,
+                      ),
+                      child: i < checked ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_days[i], style: const TextStyle(fontSize: 12, color: AppColors.ink)),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

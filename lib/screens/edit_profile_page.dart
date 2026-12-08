@@ -1,7 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../models/profile.dart';
 import '../providers/profile_provider.dart';
@@ -10,10 +12,8 @@ import '../services/event_service.dart' show ApiException;
 import '../theme/app_theme.dart';
 import '../widgets/auth_text_field.dart';
 
-const _imageLinkError =
-    'Please paste a full image link, starting with https://';
-const _saveFailedMessage =
-    "Couldn't save your profile. Check the highlighted fields.";
+const _imageLinkError = 'Please paste a full image link, starting with https://';
+const _saveFailedMessage = "Couldn't save your profile. Check the highlighted fields.";
 
 /// Edit profile: pictures, name, bio, location, favorite plant and growing style.
 /// Only what changed is sent to the API.
@@ -33,12 +33,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController _picture;
   late final TextEditingController _banner;
   late String _style;
+  final ImagePicker _picker = ImagePicker();
+  XFile? _selectedPicture;
+  XFile? _selectedBanner;
   bool _removeBanner = false;
   bool _saving = false;
-
-  XFile? _selectedPicture;
-  final ImagePicker _picker = ImagePicker();
-
   // Which link field is open: 'picture_url', 'banner_url' or null (closed).
   String? _linkTarget;
   Map<String, String> _serverErrors = const {};
@@ -46,8 +45,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Profile get _initial => widget.profile;
   // With no display name the API sends the username, so the field starts empty.
-  String get _initialName =>
-      _initial.displayName == _initial.username ? '' : _initial.displayName;
+  String get _initialName => _initial.displayName == _initial.username ? '' : _initial.displayName;
 
   @override
   void initState() {
@@ -71,26 +69,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   bool get _dirty =>
-    _selectedPicture != null ||
-    _name.text.trim() != _initialName ||
-    _bio.text != _initial.bio ||
-    _location.text.trim() != _initial.location ||
-    _picture.text.trim() != _initial.profilePicture ||
-    _banner.text.trim() != _initial.coverImage ||
-    _style != _initial.growingStyle ||
-    _removeBanner;
+      _selectedPicture != null ||
+      _selectedBanner != null ||
+      _name.text.trim() != _initialName ||
+      _bio.text != _initial.bio ||
+      _location.text.trim() != _initial.location ||
+      _picture.text.trim() != _initial.profilePicture ||
+      _banner.text.trim() != _initial.coverImage ||
+      _style != _initial.growingStyle ||
+      _removeBanner;
 
   /// Only the fields that changed, named like the Django API.
   Map<String, dynamic> _changes() {
     final changes = <String, dynamic>{};
-    if (_name.text.trim() != _initialName)
-      changes['display_name'] = _name.text.trim();
+    if (_name.text.trim() != _initialName) changes['display_name'] = _name.text.trim();
     if (_bio.text != _initial.bio) changes['bio'] = _bio.text;
-    if (_location.text.trim() != _initial.location)
-      changes['location'] = _location.text.trim();
+    if (_location.text.trim() != _initial.location) changes['location'] = _location.text.trim();
     if (_style != _initial.growingStyle) changes['growing_style'] = _style;
     final picture = _picture.text.trim();
-    if (picture != _initial.profilePicture) {
+    if (_selectedPicture == null && picture != _initial.profilePicture) {
       if (picture.isEmpty) {
         changes['remove_picture'] = true;
       } else {
@@ -98,9 +95,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }
     }
     final banner = _banner.text.trim();
-    if (_removeBanner || (banner.isEmpty && _initial.coverImage.isNotEmpty)) {
+    if (_selectedBanner == null && (_removeBanner || (banner.isEmpty && _initial.coverImage.isNotEmpty))) {
       changes['remove_banner'] = true;
-    } else if (banner != _initial.coverImage) {
+    } else if (_selectedBanner == null && banner != _initial.coverImage) {
       changes['banner_url'] = banner;
     }
     return changes;
@@ -108,10 +105,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   String? _linkValidator(String? value) {
     final link = value?.trim() ?? '';
-    if (link.isEmpty ||
-        link == _initial.profilePicture ||
-        link == _initial.coverImage)
-      return null;
+    if (link.isEmpty || link == _initial.profilePicture || link == _initial.coverImage) return null;
     return link.startsWith('https://') ? null : _imageLinkError;
   }
 
@@ -129,13 +123,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final image = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
-      maxWidth: 1200,
+      maxWidth: 1600,
     );
-
-    if (image == null) return;
-
+    if (image == null || !mounted) return;
     setState(() {
       _selectedPicture = image;
+      _picture.clear();
+    });
+  }
+
+  Future<void> _uploadBanner() async {
+    final image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 2000,
+    );
+    if (image == null || !mounted) return;
+    setState(() {
+      _selectedBanner = image;
+      _removeBanner = false;
+      _banner.clear();
+      if (_linkTarget == 'banner_url') _linkTarget = null;
     });
   }
 
@@ -150,19 +158,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (linkErrors.isNotEmpty) {
       setState(() {
         _linkErrors = linkErrors;
-        _linkTarget = linkErrors.containsKey('picture_url')
-            ? 'picture_url'
-            : 'banner_url';
+        _linkTarget = linkErrors.containsKey('picture_url') ? 'picture_url' : 'banner_url';
       });
       messenger.showSnackBar(const SnackBar(content: Text(_saveFailedMessage)));
       return;
     }
 
     final changes = _changes();
-    if (changes.isEmpty && _selectedPicture == null) {
-    context.pop();
-    return;
-  }
+    if (changes.isEmpty && _selectedPicture == null && _selectedBanner == null) {
+      context.pop();
+      return;
+    }
     final profiles = context.read<ProfileProvider>();
     setState(() {
       _saving = true;
@@ -173,13 +179,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
       await profiles.updateWithImages(
         changes,
         picture: _selectedPicture,
+        banner: _selectedBanner,
       );
       if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated. Your changes are live.'),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Profile updated. Your changes are live.')));
       // Nothing left to lose, so leaving does not ask.
       setState(() => _saving = false);
       context.pop();
@@ -195,11 +198,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         }
       });
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            error.fieldErrors.isEmpty ? error.message : _saveFailedMessage,
-          ),
-        ),
+        SnackBar(content: Text(error.fieldErrors.isEmpty ? error.message : _saveFailedMessage)),
       );
     }
   }
@@ -220,8 +219,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             children: [
               Text(
                 'Leave without saving?',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontSize: 20),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -237,10 +235,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                         foregroundColor: AppColors.ink,
-                        side: const BorderSide(
-                          color: AppColors.ink,
-                          width: 1.5,
-                        ),
+                        side: const BorderSide(color: AppColors.ink, width: 1.5),
                         shape: const StadiumBorder(),
                       ),
                       child: const Text('Keep editing'),
@@ -252,9 +247,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       onPressed: () => Navigator.pop(context, true),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        backgroundColor: AppColors.danger.withValues(
-                          alpha: 0.3,
-                        ),
+                        backgroundColor: AppColors.danger.withValues(alpha: 0.3),
                         foregroundColor: AppColors.danger,
                         shape: const StadiumBorder(),
                       ),
@@ -284,7 +277,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
         keyboardType: TextInputType.url,
         onChanged: (_) => setState(() {
           _linkErrors = Map.of(_linkErrors)..remove(key);
-          if (!isPicture) _removeBanner = false;
+          if (!isPicture) {
+            _removeBanner = false;
+            _selectedBanner = null;
+          } else {
+            _selectedPicture = null;
+          }
         }),
       ),
     );
@@ -293,9 +291,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final pictureUrl = _previewUrl(_picture, _initial.profilePicture);
-    final bannerUrl = _removeBanner
-        ? ''
-        : _previewUrl(_banner, _initial.coverImage);
+    final bannerUrl = _removeBanner ? '' : _previewUrl(_banner, _initial.coverImage);
 
     return PopScope(
       // After a save _dirty is stale, so saving is allowed to leave too.
@@ -317,11 +313,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           titleSpacing: 0,
           title: const Text(
             'Edit profile',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-            ),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
         ),
         body: SafeArea(
@@ -332,7 +324,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               // Profile picture
               Row(
                 children: [
-                  _Avatar(url: pictureUrl),
+                  _Avatar(url: pictureUrl, selectedFile: _selectedPicture),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -340,24 +332,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       children: [
                         const Text(
                           'Profile picture',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                          ),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 16,
                           children: [
-                            _ActionLink(
-                              label: 'Upload a photo',
-                              onTap: _uploadPhoto,
-                            ),
-                            _ActionLink(
-                              label: 'Paste a link',
-                              onTap: () => _openLink('picture_url'),
-                            ),
+                            _ActionLink(label: 'Upload a photo', onTap: _uploadPhoto),
+                            _ActionLink(label: 'Paste a link', onTap: () => _openLink('picture_url')),
                           ],
                         ),
                       ],
@@ -374,24 +356,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _BannerPreview(url: bannerUrl),
+                    _BannerPreview(url: bannerUrl, selectedFile: _selectedBanner),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 16,
                       children: [
-                        _ActionLink(
-                          label: 'Paste a link',
-                          onTap: () => _openLink('banner_url'),
-                        ),
+                        _ActionLink(label: 'Upload a banner', onTap: _uploadBanner),
+                        _ActionLink(label: 'Paste a link', onTap: () => _openLink('banner_url')),
                         if (bannerUrl.isNotEmpty)
                           _ActionLink(
                             label: 'Remove my banner',
                             color: AppColors.danger,
                             onTap: () => setState(() {
                               _removeBanner = true;
+                              _selectedBanner = null;
                               _banner.clear();
-                              if (_linkTarget == 'banner_url')
-                                _linkTarget = null;
+                              if (_linkTarget == 'banner_url') _linkTarget = null;
                             }),
                           ),
                       ],
@@ -435,11 +415,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               _Labelled(
                 label: 'Favorite plant',
                 child: _PlantRow(
-                  name: context
-                      .watch<ProfileProvider>()
-                      .profile
-                      ?.favoritePlant
-                      ?.name,
+                  name: context.watch<ProfileProvider>().profile?.favoritePlant?.name,
                   onTap: () => context.push(AppRoutes.favoritePlant),
                 ),
               ),
@@ -461,10 +437,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
               if (_serverErrors['growing_style'] != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _serverErrors['growing_style']!,
-                  style: const TextStyle(fontSize: 14, color: AppColors.danger),
-                ),
+                Text(_serverErrors['growing_style']!, style: const TextStyle(fontSize: 14, color: AppColors.danger)),
               ],
               const SizedBox(height: 16),
             ],
@@ -474,9 +447,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
-            border: Border(
-              top: BorderSide(color: Theme.of(context).dividerColor),
-            ),
+            border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
           ),
           child: SafeArea(
             top: false,
@@ -484,9 +455,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 child: Text(_saving ? 'Saving...' : 'Save changes'),
               ),
             ),
@@ -508,14 +477,7 @@ class _Labelled extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: AppColors.ink,
-          ),
-        ),
+        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink)),
         const SizedBox(height: 8),
         child,
       ],
@@ -525,11 +487,7 @@ class _Labelled extends StatelessWidget {
 
 /// A small bold text link, like "Paste a link" in the design.
 class _ActionLink extends StatelessWidget {
-  const _ActionLink({
-    required this.label,
-    required this.onTap,
-    this.color = AppColors.brand,
-  });
+  const _ActionLink({required this.label, required this.onTap, this.color = AppColors.brand});
 
   final String label;
   final VoidCallback onTap;
@@ -541,23 +499,17 @@ class _ActionLink extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: color,
-          ),
-        ),
+        child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
       ),
     );
   }
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.url});
+  const _Avatar({required this.url, this.selectedFile});
 
   final String url;
+  final XFile? selectedFile;
 
   @override
   Widget build(BuildContext context) {
@@ -569,9 +521,30 @@ class _Avatar extends StatelessWidget {
       child: const Icon(Icons.person_outline, size: 32, color: AppColors.ink),
     );
     return ClipOval(
-      child: url.isEmpty
-          ? placeholder
-          : Image.network(
+      child: selectedFile != null
+          ? FutureBuilder<Uint8List>(
+              future: selectedFile!.readAsBytes(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return placeholder;
+                if (!snapshot.hasData) {
+                  return SizedBox(
+                    width: size,
+                    height: size,
+                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                }
+                return Image.memory(
+                  snapshot.data!,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
+                );
+              },
+            )
+          : url.isEmpty
+              ? placeholder
+              : Image.network(
               url,
               width: size,
               height: size,
@@ -583,9 +556,10 @@ class _Avatar extends StatelessWidget {
 }
 
 class _BannerPreview extends StatelessWidget {
-  const _BannerPreview({required this.url});
+  const _BannerPreview({required this.url, this.selectedFile});
 
   final String url;
+  final XFile? selectedFile;
 
   @override
   Widget build(BuildContext context) {
@@ -599,9 +573,30 @@ class _BannerPreview extends StatelessWidget {
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: url.isEmpty
-          ? placeholder
-          : Image.network(
+      child: selectedFile != null
+          ? FutureBuilder<Uint8List>(
+              future: selectedFile!.readAsBytes(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return placeholder;
+                if (!snapshot.hasData) {
+                  return SizedBox(
+                    height: height,
+                    width: double.infinity,
+                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                }
+                return Image.memory(
+                  snapshot.data!,
+                  height: height,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
+                );
+              },
+            )
+          : url.isEmpty
+              ? placeholder
+              : Image.network(
               url,
               height: height,
               width: double.infinity,
@@ -624,10 +619,7 @@ class _PlantRow extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
-        leading: const Icon(
-          Icons.local_florist_outlined,
-          color: AppColors.brand,
-        ),
+        leading: const Icon(Icons.local_florist_outlined, color: AppColors.brand),
         title: Text(name ?? 'Choose a favorite plant'),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,

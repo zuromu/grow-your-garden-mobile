@@ -41,6 +41,50 @@ class ProfileService {
     return Profile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
+  /// PATCH /api/profile/ with optional image files using multipart/form-data.
+  /// Django accepts picture_file and banner_file alongside ordinary fields.
+  Future<Profile> updateProfileWithImages({
+    Map<String, dynamic> changes = const {},
+    XFile? picture,
+    XFile? banner,
+  }) async {
+    final request = http.MultipartRequest('PATCH', uri('/api/profile/'));
+    request.headers.addAll({
+      'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Token $token',
+    });
+
+    changes.forEach((key, value) {
+      request.fields[key] = value.toString();
+    });
+
+    if (picture != null) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'picture_file',
+        await picture.readAsBytes(),
+        filename: picture.name,
+      ));
+    }
+    if (banner != null) {
+      request.files.add(http.MultipartFile.fromBytes(
+        'banner_file',
+        await banner.readAsBytes(),
+        filename: banner.name,
+      ));
+    }
+
+    try {
+      final streamed = await client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode != 200) throw apiErrorFrom(response);
+      return Profile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('Could not reach the server. Check your connection.');
+    }
+  }
+
   /// DELETE /api/profile/ deletes the account for good. The server wants the
   /// password and confirm: true. Wrong password or an unticked box come back
   /// in ApiException.fieldErrors as "password" and "confirm".
@@ -67,46 +111,5 @@ class ProfileService {
     } catch (_) {
       throw ApiException('Could not reach the server. Check your connection.');
     }
-  }
-
-  Future<Profile> updateProfileWithImages({
-    Map<String, dynamic> changes = const {},
-    XFile? picture,
-  }) async {
-    final request = http.MultipartRequest(
-      'PATCH',
-      uri('/api/profile/'),
-    );
-
-    request.headers['Accept'] = 'application/json';
-
-    if (token != null) {
-      request.headers['Authorization'] = 'Token $token';
-    }
-
-    changes.forEach((key, value) {
-      request.fields[key] = value.toString();
-    });
-
-    if (picture != null) {
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'picture_file',
-          await picture.readAsBytes(),
-          filename: picture.name,
-        ),
-      );
-    }
-
-    final streamedResponse = await client.send(request);
-    final response = await http.Response.fromStream(streamedResponse);
-
-    if (response.statusCode != 200) {
-      throw apiErrorFrom(response);
-    }
-
-    return Profile.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
   }
 }
