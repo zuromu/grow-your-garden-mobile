@@ -113,6 +113,11 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: LinearProgressIndicator());
               }
+              if (snapshot.hasError) {
+                return const Align(alignment: Alignment.centerLeft, child: Text(
+                  'Could not load your collections. Pull down to try again.',
+                  style: TextStyle(color: AppColors.inkSoft, fontSize: 12)));
+              }
               final collections = snapshot.data ?? [];
               if (collections.isEmpty) {
                 return Align(alignment: Alignment.centerLeft, child: Text(
