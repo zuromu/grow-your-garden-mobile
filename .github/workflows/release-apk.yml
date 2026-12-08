@@ -19,6 +19,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.47.9
           channel: stable
           cache: true
       - run: flutter pub get
@@ -28,4 +29,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk grow-your-garden.apk
-          gh release create "$GITHUB_REF_NAME" grow-your-garden.apk --title "$GITHUB_REF_NAME" --generate-notes
+          # Tags with a dash (like v1.0.0-test) become pre-releases
+          extra=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then extra="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" grow-your-garden.apk --title "$GITHUB_REF_NAME" --generate-notes $extra
