@@ -53,9 +53,11 @@ class GardenService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getPosts(String filter) async {
+  /// Posts for a filter. [plant] (a plant slug) keeps only posts tagged with that plant.
+  Future<List<Map<String, dynamic>>> getPosts(String filter, {String plant = ''}) async {
     final data = await _send(() => _client.get(
-        _uri('/garden/api/posts/', {'filter': filter}), headers: _headers));
+        _uri('/garden/api/posts/', {'filter': filter, if (plant.isNotEmpty) 'plant': plant}),
+        headers: _headers));
     return (data['posts'] as List)
         .map((p) => Map<String, dynamic>.from(p as Map))
         .toList();
