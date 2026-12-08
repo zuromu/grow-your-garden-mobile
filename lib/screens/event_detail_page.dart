@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -195,12 +196,17 @@ class _EventDetailPageState extends State<EventDetailPage> {
           body = _content(event!);
           bottom = _bottomBar(event);
         }
+        final loaded = event != null;
         return Scaffold(
-          backgroundColor: eventPage,
-          appBar: AppBar(
-            title: const Text('Back to events', style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w800)),
-            backgroundColor: eventPage,
-          ),
+          backgroundColor: loaded ? Colors.white : eventPage,
+          // The loaded page has its own floating back button over the photo
+          appBar: loaded
+              ? null
+              : AppBar(
+                  title: const Text('Back to events',
+                      style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w800)),
+                  backgroundColor: eventPage,
+                ),
           body: body,
           bottomNavigationBar: bottom,
         );
@@ -210,69 +216,129 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   Widget _content(Event event) {
     final bring = event.whatToBring.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty);
+    final top = MediaQuery.paddingOf(context).top;
     return ListView(
+      padding: EdgeInsets.zero,
       children: [
+        // Photo with floating back and share buttons, and the sheet's rounded top over its bottom edge
         Stack(
           children: [
-            EventCover(event: event, height: 220),
-            Positioned(left: 16, bottom: 16, child: DateBadge(date: event.startTime)),
+            EventCover(event: event, height: 300),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              top: top + 8,
+              child: _RoundButton(icon: Icons.arrow_back, tooltip: 'Back to events', onTap: () => Navigator.maybePop(context)),
+            ),
+            Positioned(
+              right: 16,
+              top: top + 8,
+              child: _RoundButton(icon: Icons.share_outlined, tooltip: 'Copy link', onTap: () => _copyLink(event)),
+            ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (event.themePlantName != null) ...[PlantTag(name: event.themePlantName!), const SizedBox(height: 12)],
               Text(event.name, style: const TextStyle(fontFamily: titleFont, fontSize: 32, height: 1.2, color: eventInk)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: eventPink,
+                    child: Text(event.host.isEmpty ? '?' : event.host[0].toUpperCase(),
+                        style: const TextStyle(color: eventInk, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Hosted by', style: TextStyle(fontSize: 12, color: eventInkSoft)),
+                      Text(event.host, style: const TextStyle(fontWeight: FontWeight.w800, color: eventInk)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               _tile(Icons.calendar_today_outlined, longDate(event.startTime), eventTimeRange(event)),
               _tile(Icons.place_outlined, event.location, null),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   ActionChip(
-                    avatar: const Icon(Icons.event_available_outlined, size: 18, color: eventBrand),
+                    avatar: const Icon(Icons.event_available_outlined, size: 18, color: eventInk),
                     label: const Text('Add to calendar'),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: eventLine),
+                    shape: const StadiumBorder(),
                     onPressed: () => _open(_calendarUrl(event)),
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.map_outlined, size: 18, color: eventBrand),
+                    avatar: const Icon(Icons.place_outlined, size: 18, color: eventInk),
                     label: const Text('Open in Maps'),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: eventLine),
+                    shape: const StadiumBorder(),
                     onPressed: () => _open(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': event.location})),
                   ),
                 ],
               ),
-              const Divider(height: 32),
-              const Text('About this event', style: _heading),
+              const SizedBox(height: 24),
+              const Text('About', style: _heading),
               const SizedBox(height: 8),
-              Text(event.description, style: const TextStyle(color: eventInkSoft, height: 1.5)),
+              Text(event.description, style: const TextStyle(color: eventInk, height: 1.5, fontSize: 15)),
               if (bring.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 const Text('What to bring', style: _heading),
-                const SizedBox(height: 8),
-                for (final item in bring) _info(Icons.check, item),
+                const SizedBox(height: 10),
+                for (final item in bring) _bringItem(item),
               ],
-              const SizedBox(height: 20),
-              const Text('Hosted by', style: _heading),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: eventSoft,
-                    child: Text(event.host.isEmpty ? '?' : event.host[0].toUpperCase(),
-                        style: const TextStyle(color: eventInk, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(event.host, style: const TextStyle(fontWeight: FontWeight.w800, color: eventInk)),
-                ],
-              ),
             ],
           ),
         ),
       ],
     );
   }
+
+  // Copies the website link of this event, so it can be pasted into a chat
+  Future<void> _copyLink(Event event) async {
+    await Clipboard.setData(ClipboardData(text: '${EventService.baseUrl}/events/${event.id}/'));
+    if (mounted) _toast('Link copied. Paste it anywhere to share the event.');
+  }
+
+  Widget _bringItem(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(color: eventTint, borderRadius: BorderRadius.circular(6)),
+              child: const Icon(Icons.check, size: 16, color: eventBrand),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: const TextStyle(color: eventInk, height: 1.4))),
+          ],
+        ),
+      );
 
   // Opens a link in the phone's browser or Maps app
   Future<void> _open(Uri url) async {
@@ -327,17 +393,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
         ),
       );
 
-  Widget _info(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: eventInkSoft),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: const TextStyle(color: eventInk))),
-          ],
-        ),
-      );
 
   // The sticky bar at the bottom: what the user can do depends on who they are and when the event is
   Widget _bottomBar(Event event) {
@@ -430,4 +485,20 @@ class _SheetBody extends StatelessWidget {
       ),
     );
   }
+}
+/// A white circle button that sits on top of the photo.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 1,
+        child: IconButton(tooltip: tooltip, onPressed: onTap, icon: Icon(icon, color: eventInk)),
+      );
 }
