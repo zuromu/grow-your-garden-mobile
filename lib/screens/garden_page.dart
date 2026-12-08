@@ -449,18 +449,20 @@ class _GardenPageState extends State<GardenPage> {
           Future<void> reload() async {
             try {
               final result = await _api.getComments(post['id'].toString());
-              if (sheetContext.mounted)
+              if (sheetContext.mounted) {
                 update(() {
                   comments = result;
                   loading = false;
                   error = null;
                 });
+              }
             } catch (e) {
-              if (sheetContext.mounted)
+              if (sheetContext.mounted) {
                 update(() {
                   error = e.toString();
                   loading = false;
                 });
+              }
             }
           }
 
