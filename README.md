@@ -48,7 +48,7 @@ Everyone keeps the module they built on the website. For the app, each person wr
 
 | Module | Member | What it does in the app | App status |
 |---|---|---|---|
-| **Profile and Authentication** | Sarah | Register, log in, log out, view and edit your profile, pick favorite plants | Token login is ready (`AuthProvider`), screens coming |
+| **Profile and Authentication** | Sarah | Register, log in, log out, view and edit your profile, pick favorite plants | Register, log in, profile, edit profile with photo and banner, favorite plants, public profiles, settings and delete account work |
 | **Achievement System** | Meuthia | See your badges, milestones and streaks, claim new ones, filter by plant | Coming |
 | **Garden Page** | Veronika | Scroll the garden feed, filter by plant, plant of the week, upcoming events, daily tip | Feed, filters, plant of the week, posting, likes and comments work |
 | **Plant Event** | Ahmad | Browse and search events, event details, RSVP, host, edit and delete your own events | Done |
