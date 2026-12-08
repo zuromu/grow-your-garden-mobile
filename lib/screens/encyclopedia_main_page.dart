@@ -145,7 +145,15 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
           )),
           const SizedBox(height: 8),
           Consumer<PlantsProvider>(builder: (context, state, _) {
-            if (state.loading) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
+            if (state.loading) {
+              return LayoutBuilder(builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 600 ? 3 : 2;
+                final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+                return Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (var i = 0; i < columns * 2; i++) SizedBox(width: width, child: const PlantCardSkeleton()),
+                ]);
+              });
+            }
             if (state.error != null) return _Notice(title: "Couldn't load plants", message: state.error.toString(), onRetry: state.load);
             if (state.plants.isEmpty) return const _Notice(title: 'No plants found', message: 'Try another search or filter.');
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -183,9 +191,21 @@ class _Notice extends StatelessWidget {
   const _Notice({required this.title, required this.message, this.onRetry});
   final String title; final String message; final Future<void> Function()? onRetry;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-    Text(title, style: const TextStyle(fontWeight: FontWeight.w900)), const SizedBox(height: 6),
-    Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkSoft)),
-    if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Try again')),
-  ]));
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.line)),
+    child: Column(children: [
+      CircleAvatar(backgroundColor: AppColors.brandTint,
+        child: Icon(onRetry == null ? Icons.search : Icons.cloud_off_outlined, color: AppColors.brand)),
+      const SizedBox(height: 12),
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(fontFamily: titleFont, fontSize: 22, color: AppColors.ink)),
+      const SizedBox(height: 6),
+      Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkSoft)),
+      if (onRetry != null) ...[
+        const SizedBox(height: 16),
+        FilledButton(onPressed: onRetry, style: FilledButton.styleFrom(backgroundColor: AppColors.brand), child: const Text('Try again')),
+      ],
+    ]),
+  );
 }
