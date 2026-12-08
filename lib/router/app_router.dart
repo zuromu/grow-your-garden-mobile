@@ -1,10 +1,8 @@
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 
-import '../screens/coming_soon_page.dart';
 import '../screens/community_page.dart';
 import '../screens/events_page.dart';
 import '../screens/delete_account_page.dart';

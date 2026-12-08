@@ -44,7 +44,7 @@ class _FavoritePlantPageState extends State<FavoritePlantPage> {
       _error = null;
     });
     try {
-      final plants = await (widget.service ?? PlantService()).getPlants();
+      final plants = await (widget.service ?? PlantService()).getPlantRefs();
       if (!mounted) return;
       setState(() => _plants = plants);
     } on ApiException catch (error) {

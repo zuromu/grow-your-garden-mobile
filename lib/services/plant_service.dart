@@ -6,8 +6,6 @@ import 'package:http/http.dart' as http;
 import '../models/plant.dart';
 import 'event_service.dart';
 import '../models/profile.dart';
-import 'api_errors.dart';
-import 'event_service.dart';
 
 class PlantApiException implements Exception {
   const PlantApiException(this.message, {this.statusCode});
