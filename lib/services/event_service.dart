@@ -62,6 +62,12 @@ class EventService {
     return jsonDecode(response.body) as List;
   }
 
+  /// The logged-in user's username (from the accounts API), so the app knows which events they host.
+  Future<String> getMyUsername() async {
+    final response = await _send(() => _client.get(_uri('/api/profile/'), headers: _headers));
+    return (jsonDecode(response.body) as Map<String, dynamic>)['username'] as String;
+  }
+
   Future<Event> getEvent(String id) async {
     final response = await _send(() => _client.get(_uri('/events/api/$id/'), headers: _headers));
     return Event.fromJson(jsonDecode(response.body) as Map<String, dynamic>);

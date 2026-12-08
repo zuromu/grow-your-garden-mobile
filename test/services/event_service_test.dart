@@ -98,4 +98,14 @@ void main() {
     final service = EventService(client: MockClient((request) async => http.Response('', 204)));
     await service.deleteEvent('abc');
   });
+
+  test('getMyUsername reads the username from the profile API', () async {
+    final service = EventService(token: 't', client: MockClient((request) async {
+      expect(request.url.path, '/api/profile/');
+      expect(request.headers['Authorization'], 'Token t');
+      return http.Response('{"username": "ben", "display_name": "Ben"}', 200,
+          headers: {'content-type': 'application/json'});
+    }));
+    expect(await service.getMyUsername(), 'ben');
+  });
 }

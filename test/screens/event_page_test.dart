@@ -126,4 +126,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(top('Harvest Day'), top('Seed Swap'));
   });
+
+  testWidgets('the host opening their own event can edit and delete it', (tester) async {
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/profile/') {
+        return http.Response(jsonEncode({'username': 'ben'}), 200, headers: jsonHeaders);
+      }
+      if (request.url.path == '/events/api/SeedSwap/') {
+        return http.Response(jsonEncode(eventJson('SeedSwap')), 200, headers: jsonHeaders);
+      }
+      return http.Response(jsonEncode([eventJson('SeedSwap')]), 200, headers: jsonHeaders);
+    });
+    await tester.pumpWidget(MaterialApp(home: EventsPage(service: EventService(token: 't', client: client))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SeedSwap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit event'), findsOneWidget);
+    expect(find.text('Delete event'), findsOneWidget);
+  });
 }

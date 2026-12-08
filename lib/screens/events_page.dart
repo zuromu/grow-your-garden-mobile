@@ -68,10 +68,32 @@ class _EventsPageState extends State<EventsPage> {
     _events.setQuery('');
   }
 
+  // Who is logged in, so the detail page shows Edit and Delete to the host. Asked once per login.
+  String? _username;
+  String? _usernameToken;
+
+  Future<String?> _myUsername() async {
+    final token = _service.token;
+    if (token == null) return null;
+    if (_usernameToken != token) {
+      try {
+        _username = await _service.getMyUsername();
+        _usernameToken = token;
+      } on ApiException {
+        return null;
+      }
+    }
+    return _username;
+  }
+
   Future<void> _openEvent(Event event) async {
+    final username = await _myUsername();
+    if (!mounted) return;
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => EventDetailPage(eventId: event.id!, service: _service)),
+      MaterialPageRoute(
+        builder: (context) => EventDetailPage(eventId: event.id!, service: _service, username: username),
+      ),
     );
     if (!mounted) return;
     if (result == 'deleted') {
