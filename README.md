@@ -285,3 +285,11 @@ Through this process, I gained a better understanding of Flutter widgets, API in
 I asked Claude to help me write the code. Since it was a brand new Claude who have no idea about the Django website's backend I had to give it extra information and correct it when it makes false assumptions. My initial prompt was to tell it to do it step by step and only code when I told it to do so.
 
 Chat: https://claude.ai/share/4b949a10-42d2-4848-9af3-41b587a8ac59
+
+### Albhero (Encyclopedia)
+
+I used ChatGPT as my main assistant to develop, test, and fix the flutter mobile application of the encyclopedia module.
+
+**Prompt strategy:** During the development, the AI were given guides on how to complete the module from both tutorials, and sometimes commands stated explicitly in the prompts to improve the results. At the same time, errors were checked each time the AI gives a result and each time there is an error, the AI explains how it happens and how to fix them. This allows me to learn about flutter while simultaneously completing the project much more quickly.
+
+**AI limitations and manual fixes:** The AI can make several mistakes if not supervised constantly. One of the errors it could make is sometimes implementing features that doesn't align with the original idea. One of the examples is that the Collection page doesn't scroll the way it is supposed to.
