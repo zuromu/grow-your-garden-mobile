@@ -335,6 +335,8 @@ class _GardenPageState extends State<GardenPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  // The dropdown would use the big serif title style by default
+                  style: const TextStyle(fontFamily: bodyFont, fontSize: 16, color: AppColors.ink),
                   initialValue: plantId,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Plant'),
@@ -1095,7 +1097,7 @@ String _initials(Object? name) {
 Color _avatarColor(Object? username) {
   const colors = [Color(0xFFFFB8B9), Color(0xFFD1D4FF), Color(0xFFF5E5A8), AppColors.brandSoft];
   final text = username?.toString() ?? '';
-  return colors[text.codeUnits.fold<int>(0, (sum, c) => sum + c) % colors.length];
+  return colors[text.codeUnits.fold<int>(0, (hash, c) => (hash * 31 + c) & 0x7fffffff) % colors.length];
 }
 
 String _plural(Object? count, String word) {

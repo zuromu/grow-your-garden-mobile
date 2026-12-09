@@ -77,6 +77,10 @@ ThemeData buildAppTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
     ),
+    // AM/PM would use the serif title style by default
+    timePickerTheme: const TimePickerThemeData(
+      dayPeriodTextStyle: TextStyle(fontFamily: bodyFont, fontSize: 16, fontWeight: FontWeight.w700),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,
