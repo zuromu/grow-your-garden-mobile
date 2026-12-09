@@ -2,6 +2,8 @@ import '../router/app_router.dart' show loginAndComeBack;
 import '../router/routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,7 +68,29 @@ class EventDetailPage extends StatefulWidget {
 }
 
 class _EventDetailPageState extends State<EventDetailPage> {
-  late final EventService _service = widget.service ?? EventService();
+  // Uses the current login: if you logged in from this page (the RSVP sheet),
+  // the next RSVP must carry the new token, not the one the page opened with.
+  EventService get _service {
+    final given = widget.service;
+    final token = context.read<AuthProvider?>()?.token;
+    if (given != null && (given.token != null || token == null)) return given;
+    return EventService(token: token);
+  }
+
+  String? _lastToken;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.watch<AuthProvider?>()?.token;
+    if (_lastToken != null || token != null) {
+      if (token != _lastToken && _started) setState(() => _future = _service.getEvent(widget.eventId));
+    }
+    _lastToken = token;
+    _started = true;
+  }
+
+  bool _started = false;
   late Future<Event> _future = _service.getEvent(widget.eventId);
   // The newest copy of the event after an RSVP, shown instead of the loaded one
   Event? _event;

@@ -43,12 +43,14 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
         onClose: () => context.canPop() ? context.pop() : context.go('/garden'),
         initialMessage: state.extra is String && state.extra != loginAndComeBack ? state.extra as String : null,
         onLogin: (username, password) async {
+          // Grab the router first: logging in rebuilds this page, so `context` is gone afterwards
+          final router = GoRouter.of(context);
+          final comeBack = state.extra == loginAndComeBack;
           await context.read<AuthProvider>().login(username, password);
-          if (!context.mounted) return;
-          if (state.extra == loginAndComeBack && context.canPop()) {
-            context.pop();
+          if (comeBack && router.canPop()) {
+            router.pop();
           } else {
-            context.go(AppRoutes.you);
+            router.go(AppRoutes.you);
           }
         },
       ),
