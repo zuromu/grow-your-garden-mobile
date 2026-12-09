@@ -152,14 +152,13 @@ void main() {
     expect(tester.getBottomLeft(find.text('Next')).dy, lessThanOrEqualTo(500));
   });
 
-  testWidgets('an http photo link is refused before sending', (tester) async {
+  testWidgets('the cover photo is an upload box, not a link field', (tester) async {
     final service = EventService(token: 't', client: MockClient((request) async => ok(plants)));
     await tester.pumpWidget(MaterialApp(home: EventFormPage(service: service, event: existing)));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Cover photo link'), 'http://a.com/x.jpg');
-    await tester.tap(find.text('Save changes'));
-    await tester.pumpAndSettle();
-    expect(find.text('Please paste a full image link, starting with https://'), findsOneWidget);
+    expect(find.text('Add a cover photo'), findsOneWidget);
+    expect(find.text('Optional. JPG, PNG or WebP, max 2 MB'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Cover photo link'), findsNothing);
   });
 
   testWidgets('edit fills the form, sends only what changed and returns the saved event', (tester) async {

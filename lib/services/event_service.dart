@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -73,20 +74,44 @@ class EventService {
     return Event.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
-  Future<Event> createEvent(Event event) async {
-    final response = await _send(() => _client.post(_uri('/events/api/'),
-        headers: _headers, body: jsonEncode(event.toJson())));
+  /// cover is a photo picked on the phone (JPG, PNG or WebP bytes).
+  Future<Event> createEvent(Event event, {Uint8List? cover}) async {
+    final response = await _sendEvent('POST', _uri('/events/api/'), event.toJson(), cover: cover);
     return Event.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
   /// sendStartTime: false when the host did not change the start, so an event
   /// that already started can still get its text fixed (same rule as the website).
-  Future<Event> updateEvent(String id, Event event, {bool sendStartTime = true}) async {
+  /// removeCover: true deletes the uploaded cover photo.
+  Future<Event> updateEvent(String id, Event event,
+      {bool sendStartTime = true, Uint8List? cover, bool removeCover = false}) async {
     final body = event.toJson();
     if (!sendStartTime) body.remove('start_time');
-    final response = await _send(() => _client.patch(_uri('/events/api/$id/'),
-        headers: _headers, body: jsonEncode(body)));
+    final response = await _sendEvent('PATCH', _uri('/events/api/$id/'), body,
+        cover: cover, removeCover: removeCover);
     return Event.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  // JSON can't carry a file, so with a photo (or a remove) the event goes as multipart/form-data.
+  // Empty strings stand for null there; the server reads them as "no value".
+  Future<http.Response> _sendEvent(String method, Uri uri, Map<String, dynamic> body,
+      {Uint8List? cover, bool removeCover = false}) {
+    if (cover == null && !removeCover) {
+      final json = jsonEncode(body);
+      return _send(() => method == 'POST'
+          ? _client.post(uri, headers: _headers, body: json)
+          : _client.patch(uri, headers: _headers, body: json));
+    }
+    return _send(() async {
+      final request = http.MultipartRequest(method, uri)
+        ..headers.addAll({..._headers}..remove('Content-Type'))
+        ..fields.addAll({for (final e in body.entries) e.key: e.value?.toString() ?? ''});
+      if (removeCover) request.fields['remove_cover'] = 'true';
+      if (cover != null) {
+        request.files.add(http.MultipartFile.fromBytes('cover_upload', cover, filename: 'cover'));
+      }
+      return http.Response.fromStream(await _client.send(request));
+    });
   }
   
   Future<List<PlantChoice>> getPlantChoices() async {

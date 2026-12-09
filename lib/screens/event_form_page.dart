@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/event.dart';
@@ -24,7 +27,11 @@ class _EventFormPageState extends State<EventFormPage> {
   late final _location = TextEditingController(text: widget.event?.location);
   late final _description = TextEditingController(text: widget.event?.description);
   late final _bring = TextEditingController(text: widget.event?.whatToBring);
-  late final _cover = TextEditingController(text: widget.event?.coverPhotoUrl);
+  // Cover photo: a newly picked file, or "remove the one it has". Max 2 MB like the website.
+  Uint8List? _coverBytes;
+  bool _removeCover = false;
+  String? _coverMessage;
+  static const _maxCover = 2 * 1024 * 1024;
 
   late DateTime? _date = widget.event?.startTime.toLocal();
   late TimeOfDay? _start = widget.event == null ? null : TimeOfDay.fromDateTime(widget.event!.startTime.toLocal());
@@ -49,7 +56,7 @@ class _EventFormPageState extends State<EventFormPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _location, _description, _bring, _cover]) {
+    for (final c in [_name, _location, _description, _bring]) {
       c.dispose();
     }
     super.dispose();
@@ -128,7 +135,8 @@ class _EventFormPageState extends State<EventFormPage> {
       description: _description.text.trim(),
       location: _location.text.trim(),
       whatToBring: _bring.text.trim(),
-      coverPhotoUrl: _cover.text.trim(),
+      // A new photo or a remove also clears an old photo link
+      coverPhotoUrl: _coverBytes != null || _removeCover ? '' : widget.event?.coverPhotoUrl ?? '',
       themePlant: _plant,
       startTime: start.toUtc(),
       endTime: _combine(_end)?.toUtc(),
@@ -137,8 +145,8 @@ class _EventFormPageState extends State<EventFormPage> {
     try {
       final saved = _editing
           ? await _service.updateEvent(widget.event!.id!, event,
-              sendStartTime: _startChanged(start))
-          : await _service.createEvent(event);
+              sendStartTime: _startChanged(start), cover: _coverBytes, removeCover: _removeCover)
+          : await _service.createEvent(event, cover: _coverBytes);
       if (!mounted) return;
       _dirty = false;
       Navigator.pop(context, saved);
@@ -210,20 +218,113 @@ class _EventFormPageState extends State<EventFormPage> {
     return _serverErrors['description'];
   }
 
-  String? _coverError(String? v) {
-    final text = v?.trim() ?? '';
-    if (text.isEmpty) return _serverErrors['cover_photo_url'];
-    final uri = Uri.tryParse(text);
-    if (!text.startsWith('https://')) return 'Please paste a full image link, starting with https://';
-    if (uri == null || !uri.host.contains('.') || text.contains(' ')) return "That doesn't look like a real link.";
-    if (text.length > 500) return 'That link is too long (500 characters at most).';
-    return _serverErrors['cover_photo_url'];
+  Future<void> _pickCover() async {
+    // maxWidth and quality keep most phone photos well under 2 MB
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _dirty = true;
+      if (bytes.length > _maxCover) {
+        _coverMessage = 'That photo is too big. Please pick one under 2 MB.';
+        return;
+      }
+      _coverMessage = null;
+      _coverBytes = bytes;
+      _removeCover = false;
+    });
+  }
+
+  void _clearCover() => setState(() {
+        _dirty = true;
+        _coverBytes = null;
+        _coverMessage = null;
+        // Only the server's photo needs a remove, a newly picked one was never sent
+        _removeCover = (widget.event?.coverUrl ?? '').isNotEmpty;
+      });
+
+  // The upload box from Figma (1256:13397): empty, chosen or error
+  Widget _coverPicker() {
+    // PWS can send http:// links, which phones and browsers block
+    final oldUrl = (_removeCover ? '' : widget.event?.coverUrl ?? '').replaceFirst('http://', 'https://');
+    final chosen = _coverBytes != null || oldUrl.isNotEmpty;
+    final error = _coverMessage ?? _serverErrors['cover_upload'] ?? _serverErrors['cover_photo_url'];
+    final Widget lead = chosen
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: _coverBytes != null
+                ? Image.memory(_coverBytes!, width: 50, height: 50, fit: BoxFit.cover)
+                : Image.network(oldUrl, width: 50, height: 50, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox(width: 50, height: 50)),
+          )
+        : Container(
+            width: 50,
+            height: 50,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: const Icon(Icons.image_outlined, color: AppColors.ink),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Cover photo', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        const SizedBox(height: 6),
+        Material(
+          color: chosen ? Colors.white : AppColors.brandTint,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: error != null
+                ? const BorderSide(color: AppColors.danger, width: 2)
+                : chosen
+                    ? const BorderSide(color: AppColors.line)
+                    : const BorderSide(color: AppColors.brand, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _sending ? null : _pickCover,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  lead,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(chosen ? 'Cover photo added' : 'Add a cover photo',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                        const SizedBox(height: 2),
+                        Text(
+                          error ?? (chosen ? 'Tap to change it' : 'Optional. JPG, PNG or WebP, max 2 MB'),
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: error != null ? const Color(0xFFC9343F) : AppColors.inkSoft),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (chosen)
+                    TextButton(
+                      onPressed: _sending ? null : _clearCover,
+                      style: TextButton.styleFrom(foregroundColor: const Color(0xFFC9343F)),
+                      child: const Text('Remove', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   // The step each server field belongs to, so a server error can take the user back to it
   static const _fieldStep = {
     'name': 0, 'theme_plant': 0, 'location': 0,
     'start_time': 1, 'end_time': 1,
+    'cover_upload': 2,
   };
 
   // Checks only the fields on the current step (fields on other steps are not on screen)
@@ -403,22 +504,14 @@ class _EventFormPageState extends State<EventFormPage> {
           decoration: _box('What to bring (one per line)', hint: 'Seeds in labelled envelopes\nA reusable bag'),
         ),
         const SizedBox(height: 16),
-        TextFormField(
-          controller: _cover,
-          keyboardType: TextInputType.url,
-          decoration: _box('Cover photo link',
-              hint: 'https://images.pexels.com/photos/...',
-              helper: 'Optional. Use a photo you own or a free one from Pexels.'),
-          validator: _coverError,
-        ),
+        _coverPicker(),
         if (!_editing) ...[const SizedBox(height: 24), _preview()],
       ];
 
   // How the event will look in the list, updated as the host types
   Widget _preview() => ListenableBuilder(
-        listenable: Listenable.merge([_name, _location, _cover]),
+        listenable: Listenable.merge([_name, _location]),
         builder: (context, _) {
-          final cover = _cover.text.trim();
           final event = Event(
             name: _name.text.trim().isEmpty ? 'Your event name' : _name.text.trim(),
             description: '',
@@ -426,7 +519,6 @@ class _EventFormPageState extends State<EventFormPage> {
             startTime: _combine(_start) ?? DateTime.now(),
             endTime: _combine(_end),
             themePlantName: _plantName,
-            coverUrl: _coverError(cover) == null ? cover : '',
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
