@@ -8,7 +8,10 @@ import '../widgets/auth_text_field.dart';
 
 /// "Welcome back" screen. Outside the tab bar.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.onLogin, this.initialMessage});
+  const LoginPage({super.key, this.onLogin, this.initialMessage, this.onClose});
+
+  /// Shown as a close button when set (the router passes it).
+  final VoidCallback? onClose;
 
   /// Called with the username and password when the person taps Log in.
   final Future<void> Function(String username, String password)? onLogin;
@@ -56,9 +59,14 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
+      // A way out for guests: back to where they came from, or to the Garden
+      appBar: widget.onClose == null ? null : AppBar(
+        backgroundColor: Colors.transparent,
+        leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: widget.onClose),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, widget.onClose == null ? 48 : 8, 16, 24),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),

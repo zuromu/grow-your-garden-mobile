@@ -137,6 +137,8 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<int?>(
+            // The dropdown would use the big serif title style by default
+            style: const TextStyle(fontFamily: bodyFont, fontSize: 16, color: AppColors.ink),
             // Rebuild when the plants arrive, and only preselect a plant that exists
             key: ValueKey(_plants.length),
             initialValue: _plants.any((p) => p.id == _plantId)

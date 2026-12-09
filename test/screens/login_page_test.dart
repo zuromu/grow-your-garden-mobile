@@ -4,6 +4,13 @@ import 'package:grow_your_garden_mobile/services/event_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('the close button lets a guest leave the login page', (tester) async {
+    var closed = 0;
+    await tester.pumpWidget(MaterialApp(home: LoginPage(onClose: () => closed++)));
+    await tester.tap(find.byTooltip('Close'));
+    expect(closed, 1);
+  });
+
   testWidgets('empty fields show a sentence each and do not call the server', (tester) async {
     var calls = 0;
     await tester.pumpWidget(MaterialApp(

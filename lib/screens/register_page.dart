@@ -26,7 +26,10 @@ class RegisterData {
 
 /// "Join the garden" screen. Outside the tab bar.
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key, this.onRegister});
+  const RegisterPage({super.key, this.onRegister, this.onClose});
+
+  /// Shown as a close button when set (the router passes it).
+  final VoidCallback? onClose;
 
   /// Called when the person taps Create account. Throw an ApiException with
   /// fieldErrors to show the messages under the right fields.
@@ -94,9 +97,14 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
+      // A way out for guests: back to where they came from, or to the Garden
+      appBar: widget.onClose == null ? null : AppBar(
+        backgroundColor: Colors.transparent,
+        leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: widget.onClose),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, widget.onClose == null ? 48 : 8, 16, 24),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),

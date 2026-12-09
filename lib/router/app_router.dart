@@ -36,6 +36,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
     GoRoute(
       path: AppRoutes.login,
       builder: (context, state) => LoginPage(
+        onClose: () => context.canPop() ? context.pop() : context.go('/garden'),
         initialMessage: state.extra is String ? state.extra as String : null,
         onLogin: (username, password) async {
           await context.read<AuthProvider>().login(username, password);
@@ -46,6 +47,7 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
     GoRoute(
       path: AppRoutes.register,
       builder: (context, state) => RegisterPage(
+        onClose: () => context.canPop() ? context.pop() : context.go('/garden'),
         onRegister: (data) async {
           await context.read<AuthProvider>().register(
                 username: data.username,
