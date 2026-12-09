@@ -6,7 +6,16 @@
 
 The Flutter app for our website [Grow Your Garden](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id). It has the same six modules as the website and reads and saves everything through the website's REST API, so the app and the website always show the same gardens, events, plants and questions.
 
-**Quick links:** [Figma](https://www.figma.com/design/Rgarm0NKaaezYTwWCWxCSb/?node-id=0-1) · [Website (PWS)](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id) · [Website repo](https://github.com/WilliamJesUI/Group-1-KKI) · [Download the APK](https://github.com/zuromu/grow-your-garden-mobile/releases/latest) · [Promo video](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/promo_v2.mp4)
+**Quick links:** [Figma](https://www.figma.com/design/Rgarm0NKaaezYTwWCWxCSb/?node-id=0-1) · [Website (PWS)](https://william-jesiel-growyourgarden.pws.cs.ui.ac.id) · [Website repo](https://github.com/WilliamJesUI/Group-1-KKI) · [Download the APK](https://github.com/zuromu/grow-your-garden-mobile/releases/latest) · [Promo videos](#promo-videos)
+
+## Promo videos
+
+We made two promo videos.
+
+| Grow Your Garden promo | "In this town" (Roblox) |
+|---|---|
+| [![Grow Your Garden promo on YouTube](https://img.youtube.com/vi/kQ-4jORSWzw/hqdefault.jpg)](https://youtu.be/kQ-4jORSWzw) | [![In this town promo](docs/promo/in-this-town.jpg)](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/in-this-town.mp4) |
+| By William. [Watch on YouTube](https://youtu.be/kQ-4jORSWzw) | By Ahmad. [Watch or download (MP4)](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/in-this-town.mp4) |
 
 ## Contents
 
@@ -225,7 +234,7 @@ The app shell, theme and login are already set up, so a new module only needs it
 - **Plant data:** [Trefle](https://trefle.io/), CC BY 4.0, loaded by the website.
 - **Photos:** free photos from Pexels and Unsplash and photos from Wikimedia Commons, credited in the website repo's `docs/CREDITS.md`.
 - **Packages:** Flutter, `provider`, `go_router`, `http`, `json_serializable` and `shared_preferences`, each under its own open source license.
-- **Promo video:**
+- **"In this town" promo video:**
   - Filmed in Roblox Studio with free models from the Roblox Creator Store.
   - Music: "Sneaky Snitch", "Fluffing a Duck" and "Wholesome" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - The narrator voice is AI generated with ElevenLabs.
