@@ -101,11 +101,12 @@ widget  ->  provider  ->  service  ->  REST endpoint (PWS)  ->  Django view  -> 
 - Phone and tablet layouts: one event card per row on phones, two from 600 px wide.
 - RSVP changes the button right away and flips back with a message if the server says no.
 - Hosting an event is a 3 step form (Basics, When, Details) that stays above the keyboard and checks every field before sending.
+- Hosts pick the event's cover photo straight from their phone (JPG, PNG or WebP, up to 2 MB). It is saved on the website, so the website shows the same photo.
 - Every finished page has real loading, empty and error states.
 
 ## 6. Design and Screenshots
 
-The design was made in Figma first, then built in Flutter. It is a mobile version of the website's design system, with a bottom tab bar, soft white cards and pill buttons. The Figma file has 168 mobile screens (including empty, loading, error and dark mode states) and a clickable prototype.
+The design was made in Figma first, then built in Flutter. It is a mobile version of the website's design system, with a bottom tab bar, soft white cards and pill buttons. The Figma file has over 200 mobile screens (including empty, loading, error and dark mode states) and a clickable prototype.
 
 [Open the Figma file](https://www.figma.com/design/Rgarm0NKaaezYTwWCWxCSb/?node-id=0-1). The mobile screens are in the sections that start with "Mobile".
 
@@ -138,7 +139,7 @@ The API lives in the website repo, [WilliamJesUI/Group-1-KKI](https://github.com
 | Login token | `POST /api/token/` |
 | Profile and Authentication | `POST /api/register/`, `POST /api/login/`, `POST /api/logout/`, `GET/PATCH/PUT/DELETE /api/profile/`, `GET /api/profile/<username>/` |
 | Garden Page | `GET/POST /garden/api/posts/`, `GET/PUT/DELETE /garden/api/posts/<id>/`, `POST /garden/api/posts/<id>/like/`, `GET/POST /garden/api/posts/<id>/comments/`, `DELETE /garden/api/comments/<id>/`, `GET /garden/api/overview/` |
-| Plant Event | `GET/POST /events/api/`, `GET/PUT/PATCH/DELETE /events/api/<id>/`, `POST /events/api/<id>/rsvp/`, `GET /events/api/plants/` |
+| Plant Event | `GET/POST /events/api/`, `GET/PUT/PATCH/DELETE /events/api/<id>/`, `POST /events/api/<id>/rsvp/`, `GET /events/api/plants/`. Create and edit also take a cover photo as `multipart/form-data` (`cover_upload`, `remove_cover`). |
 | Community Q&A Forum | `/community/api/v1/questions/`, `/community/api/v1/answers/`, voting, `/community/api/v1/plants/` |
 | Achievement System | coming |
 | Encyclopedia | `GET /encyclopedia/api/v1/plants/`, `GET /encyclopedia/api/v1/plants/<slug>/`, `/encyclopedia/api/v1/collections/` |
