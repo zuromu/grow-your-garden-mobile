@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../services/garden_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/event_card.dart' show PlantTag;
+import '../widgets/pill_chip.dart';
 
 const _filterNames = {
   'all': 'All',
@@ -590,10 +591,10 @@ class _GardenPageState extends State<GardenPage> {
     input.dispose();
   }
 
-  Widget _image(String url, {double? height}) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
+  Widget _image(String url, {double? height, double radius = 14}) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
     // PWS sends photo links as http://, which phones and browsers block, so ask for https://
-    child: Image.network(
+    child: ColoredBox(color: AppColors.brandTint, child: Image.network(
       url.startsWith('http://') ? url.replaceFirst('http://', 'https://') : url,
       width: double.infinity,
       height: height,
@@ -615,11 +616,11 @@ class _GardenPageState extends State<GardenPage> {
         color: AppColors.brandTint,
         child: const Icon(Icons.broken_image_outlined),
       ),
-    ),
+    )),
   );
 
   Widget _postCard(Map<String, dynamic> post) => Card(
-    margin: const EdgeInsets.only(bottom: 12),
+    margin: const EdgeInsets.only(bottom: 16),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => _openPost(post),
@@ -627,21 +628,22 @@ class _GardenPageState extends State<GardenPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 8, 10),
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             child: Row(
               children: [
                 CircleAvatar(
-                  radius: 19,
-                  backgroundColor: AppColors.brandSoft,
+                  radius: 18,
+                  backgroundColor: _avatarColor(post['username']),
                   child: Text(
-                    _initial(post['author_name'] ?? post['username']),
+                    _initials(post['author_name'] ?? post['username']),
                     style: const TextStyle(
                       color: AppColors.ink,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,12 +652,13 @@ class _GardenPageState extends State<GardenPage> {
                         post['author_name']?.toString() ?? 'Gardener',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                       ),
                       Text(
                         '@${post['username'] ?? ''} · ${post['age'] ?? ''}',
                         style: const TextStyle(
                           fontSize: 12,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.inkSoft,
                         ),
                       ),
@@ -671,9 +674,9 @@ class _GardenPageState extends State<GardenPage> {
             ),
           ),
           if ((post['photo_url'] ?? '').toString().isNotEmpty)
-            _image(post['photo_url'].toString(), height: 265),
+            _image(post['photo_url'].toString(), height: 420, radius: 0),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.fromLTRB(6, 4, 12, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -703,29 +706,49 @@ class _GardenPageState extends State<GardenPage> {
                         ),
                       ),
                     ),
-                    Text('${post['like_count'] ?? 0}'),
-                    const SizedBox(width: 6),
                     IconButton(
                       onPressed: () => _comments(post),
+                      tooltip: 'Comments',
                       icon: const Icon(Icons.chat_bubble_outline),
                     ),
-                    Text('${post['comment_count'] ?? 0}'),
                   ],
                 ),
-                Text(
-                  post['caption']?.toString() ?? '',
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if ((post['plant_name'] ?? '').toString().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: PlantTag(name: post['plant_name'].toString()),
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _plural(post['like_count'], 'like'),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                            text: '${post['author_name'] ?? post['username'] ?? 'Gardener'}  ',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(text: post['caption']?.toString() ?? ''),
+                        ]),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: AppColors.ink),
+                      ),
+                      if ((post['plant_name'] ?? '').toString().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: PlantTag(name: post['plant_name'].toString()),
+                        ),
+                      if ((post['comment_count'] ?? 0) as num > 0) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          post['comment_count'] == 1 ? 'View 1 comment' : 'View all ${post['comment_count']} comments',
+                          style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
+                        ),
+                      ],
+                    ],
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  'View all comments',
-                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
                 ),
               ],
             ),
@@ -765,37 +788,44 @@ class _GardenPageState extends State<GardenPage> {
     if (plant is! Map) return const SizedBox.shrink();
     final photo = plant['photo_url']?.toString() ?? '';
     return Card(
-      color: const Color(0xFFF8E8AE),
+      color: const Color(0xFFF5E5A8),
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _showPlant(plant),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              if (photo.isNotEmpty)
-                SizedBox(
-                  width: 55,
-                  height: 55,
-                  child: _image(photo, height: 55),
-                ),
-              const SizedBox(width: 10),
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: photo.isNotEmpty
+                    ? _image(photo, height: 64)
+                    : Container(
+                        decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(14)),
+                        child: const Icon(Icons.spa, color: AppColors.brand),
+                      ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Plant of the week',
+                      'PLANT OF THE WEEK',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.inkSoft,
+                        color: AppColors.ink,
                       ),
                     ),
                     Text(
                       plant['name']?.toString() ?? '',
                       style: const TextStyle(
-                        fontFamily: titleFont,
-                        fontSize: 20,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.ink,
                       ),
                     ),
@@ -803,7 +833,7 @@ class _GardenPageState extends State<GardenPage> {
                       plant['short_line']?.toString() ?? '',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                     ),
                   ],
                 ),
@@ -932,16 +962,15 @@ class _GardenPageState extends State<GardenPage> {
       appBar: AppBar(
         title: const Text('Garden'),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-            icon: const Icon(Icons.sunny, color: AppColors.brand),
-          ),
-          IconButton(
-            tooltip: 'New post',
-            onPressed: () =>
-                _requireLogin('share a post', () => _openComposer()),
-            icon: const Icon(Icons.add_circle, color: AppColors.brand),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: IconButton(
+              tooltip: 'New post',
+              onPressed: () =>
+                  _requireLogin('share a post', () => _openComposer()),
+              style: IconButton.styleFrom(backgroundColor: AppColors.brandSoft, fixedSize: const Size(40, 40)),
+              icon: const Icon(Icons.add, color: AppColors.ink, size: 24),
+            ),
           ),
         ],
       ),
@@ -951,31 +980,21 @@ class _GardenPageState extends State<GardenPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 580),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               children: [
-                SizedBox(
-                  height: 43,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: _filterNames.entries
-                        .map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(right: 7),
-                            child: ChoiceChip(
-                              label: Text(
-                                entry.value,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                              selected: _filter == entry.key,
-                              selectedColor: AppColors.brandSoft,
-                              onSelected: (_) => _filterTo(entry.key),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                const SizedBox(height: 8),
+                FadingRow(children: [
+                  for (final entry in _filterNames.entries) ...[
+                    // A thin line splits plant types from Popular and My posts
+                    if (entry.key == 'comments')
+                      Container(width: 1, height: 24, color: AppColors.line),
+                    PillChip(
+                      label: entry.value,
+                      selected: _filter == entry.key,
+                      onTap: () => _filterTo(entry.key),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 16),
                 if (_overview['plant_of_the_week'] != null) _weekPlant(),
                 if (_loading && _posts.isEmpty) ...[
                   for (var i = 0; i < 2; i++)
@@ -1065,7 +1084,21 @@ class _GardenPageState extends State<GardenPage> {
 }
 
 /// First letter of a name for the avatar circle, or "?" when there is none.
-String _initial(Object? name) {
-  final text = name?.toString().trim() ?? '';
-  return text.isEmpty ? '?' : text[0].toUpperCase();
+/// Up to two initials, like "WG" for "w gardener".
+String _initials(Object? name) {
+  final words = (name?.toString().trim() ?? '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  return words.take(2).map((w) => w[0].toUpperCase()).join();
+}
+
+/// Each gardener keeps the same avatar colour (pink, lilac, butter or soft green).
+Color _avatarColor(Object? username) {
+  const colors = [Color(0xFFFFB8B9), Color(0xFFD1D4FF), Color(0xFFF5E5A8), AppColors.brandSoft];
+  final text = username?.toString() ?? '';
+  return colors[text.codeUnits.fold<int>(0, (sum, c) => sum + c) % colors.length];
+}
+
+String _plural(Object? count, String word) {
+  final n = count is num ? count.toInt() : int.tryParse('$count') ?? 0;
+  return '$n ${n == 1 ? word : '${word}s'}';
 }
