@@ -125,7 +125,13 @@ class _EventsPageState extends State<EventsPage> {
               padding: const EdgeInsets.only(right: 16),
               child: FilledButton.icon(
                 onPressed: _host,
-                style: FilledButton.styleFrom(backgroundColor: eventBrand, minimumSize: const Size(0, 40)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: eventSoft,
+                  foregroundColor: eventInk,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
                 icon: const Icon(Icons.add, size: 20),
                 label: const Text('Host'),
               ),
@@ -225,25 +231,36 @@ class _EventsPageState extends State<EventsPage> {
     final soon = events.events.where(thisMonth).toList();
     final later = events.events.where((e) => !thisMonth(e)).toList();
     if (events.filter != 'upcoming' || soon.isEmpty || later.isEmpty) {
-      return [_grid(events.events)];
+      return [_grid(events.events, featureFirst: true)];
     }
     Widget heading(String text) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(text, style: const TextStyle(fontFamily: titleFont, fontSize: 24, color: eventInk)),
+          child: Text(text, style: const TextStyle(fontFamily: titleFont, fontSize: 20, color: eventInk)),
         );
     return [
       heading('This month'),
-      _grid(soon),
-      const SizedBox(height: 24),
+      _grid(soon, featureFirst: true),
+      const SizedBox(height: 16),
       heading('Later'),
       _grid(later),
     ];
   }
 
-  // Phone: one card per row. Tablet (600 px or wider): two.
-  Widget _grid(List<Event> items) => LayoutBuilder(
+  // Phone: the first event as a big card, the rest as compact rows (Figma).
+  // Tablet (600 px or wider): two cards per row.
+  Widget _grid(List<Event> items, {bool featureFirst = false}) => LayoutBuilder(
         builder: (context, constraints) {
           final columns = constraints.maxWidth >= 600 ? 2 : 1;
+          if (columns == 1) {
+            return Column(children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                featureFirst && i == 0
+                    ? EventCard(event: items[i], onTap: () => _openEvent(items[i]))
+                    : EventRow(event: items[i], onTap: () => _openEvent(items[i])),
+              ],
+            ]);
+          }
           final cardWidth = (constraints.maxWidth - 16 * (columns - 1)) / columns;
           return Wrap(
             spacing: 16,

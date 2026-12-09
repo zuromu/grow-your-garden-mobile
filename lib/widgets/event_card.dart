@@ -79,14 +79,14 @@ class DateBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final local = date.toLocal();
     return Container(
-      width: 52,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      width: 45,
+      height: 56,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(twoDigits(local.day),
               style: const TextStyle(fontFamily: titleFont, fontSize: 22, height: 1.1, color: eventInk)),
@@ -122,8 +122,8 @@ class EventCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                EventCover(event: event, height: 160),
-                Positioned(left: 12, bottom: 12, child: DateBadge(date: event.startTime)),
+                EventCover(event: event, height: 214),
+                Positioned(left: 12, top: 12, child: DateBadge(date: event.startTime)),
               ],
             ),
             Padding(
@@ -144,12 +144,64 @@ class EventCard extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     event.isGoing ? 'You + ${event.goingCount - 1} going' : '${event.goingCount} going',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: eventInkSoft),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: eventInkSoft),
                   ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+const _days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+/// A compact event row (Figma "Event row"): photo, date and time, name, place and count.
+class EventRow extends StatelessWidget {
+  const EventRow({super.key, required this.event, required this.onTap});
+
+  final Event event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = event.startTime.toLocal();
+    final when = '${_days[start.weekday - 1]}, ${start.day} ${_months[start.month - 1]} · '
+        '${twoDigits(start.hour)}:${twoDigits(start.minute)}';
+    final going = event.isGoing ? 'You + ${event.goingCount - 1} going' : '${event.goingCount} going';
+    return Card(
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: eventLine),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(width: 72, height: 72, child: EventCover(event: event, height: 72)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(when, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: eventBrand)),
+                const SizedBox(height: 2),
+                Text(event.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: eventInk)),
+                const SizedBox(height: 2),
+                Text('${event.location} · $going', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: eventInkSoft)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, size: 24, color: eventInkSoft),
+          ]),
         ),
       ),
     );
@@ -183,7 +235,7 @@ class _MetaRow extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: eventInkSoft),
         const SizedBox(width: 8),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: eventInkSoft))),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: eventInkSoft))),
       ],
     );
   }
@@ -211,7 +263,7 @@ class EventCardSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(height: 160, color: eventTint),
+          Container(height: 214, color: eventTint),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
