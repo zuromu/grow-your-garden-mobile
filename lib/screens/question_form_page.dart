@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/auth_text_field.dart';
+import '../widgets/circle_icon_button.dart';
+
 import '../models/question.dart';
 import '../services/community_service.dart';
 import '../services/event_service.dart' show ApiException;
@@ -109,33 +112,47 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_editing ? 'Edit question' : 'Ask a question'),
+        automaticallyImplyLeading: false,
+        leadingWidth: 56,
+        titleSpacing: 12,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: CircleIconButton(
+            icon: Icons.close,
+            tooltip: 'Close',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+        ),
+        title: Text(
+          _editing ? 'Edit question' : 'Ask a question',
+          style: const TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w700),
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
         children: [
-          TextField(
+          AuthTextField(
+            label: 'Your question',
             controller: _title,
             enabled: !_busy,
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: 'Title',
-              errorText: _errors['title'],
-            ),
+            hint: 'e.g. Why are my tomato leaves curling?',
+            helper: 'Be specific. A clear question gets better answers.',
+            errorText: _errors['title'],
           ),
-          const SizedBox(height: 16),
-          TextField(
+          const SizedBox(height: 18),
+          AuthTextField(
+            label: 'Details',
             controller: _body,
             enabled: !_busy,
             minLines: 4,
             maxLines: 8,
-            decoration: InputDecoration(
-              labelText: 'Details',
-              alignLabelWithHint: true,
-              errorText: _errors['body'],
-            ),
+            hint: 'Describe what is happening to your plant...',
+            errorText: _errors['body'],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
+          const FieldLabel('Plant'),
+          const SizedBox(height: 6),
           DropdownButtonFormField<int?>(
             // The dropdown would use the big serif title style by default
             style: const TextStyle(fontFamily: bodyFont, fontSize: 16, color: AppColors.ink),
@@ -147,14 +164,11 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
             onChanged: _busy
                 ? null
                 : (value) => setState(() => _plantId = value),
-            decoration: InputDecoration(
-              labelText: 'Plant (optional)',
-              errorText: _errors['plant'],
-            ),
+            decoration: kitInputDecoration(error: _errors['plant']),
             items: [
               const DropdownMenuItem<int?>(
                 value: null,
-                child: Text('No plant'),
+                child: Text('No plant tag', style: TextStyle(color: Color(0xFF9AACA2))),
               ),
               for (final plant in _plants)
                 DropdownMenuItem<int?>(
@@ -167,28 +181,33 @@ class _QuestionFormPageState extends State<QuestionFormPage> {
             const SizedBox(height: 16),
             Text(
               _generalError!,
-              style: const TextStyle(color: AppColors.danger),
+              style: const TextStyle(fontSize: 14, color: Color(0xFFC9343F)),
             ),
           ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _busy ? null : _submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(_editing ? 'Save changes' : 'Post question'),
-          ),
         ],
+      ),
+      // Pinned bottom bar like the Figma (997:11022)
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: FilledButton(
+              onPressed: _busy ? null : _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                minimumSize: const Size.fromHeight(52),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              child: Text(_busy
+                  ? (_editing ? 'Saving...' : 'Posting...')
+                  : (_editing ? 'Save changes' : 'Post question')),
+            ),
+          ),
+        ),
       ),
     );
   }
