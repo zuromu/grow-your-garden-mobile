@@ -27,7 +27,8 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   LoadState state = LoadState.loading;
   String? loadErrorMessage;
   String filter = 'All';
-  final plants = const ['All', 'Cherry tomato', 'Basil', 'Lettuce'];
+  // Names exactly as the server's plant list has them (the goal is saved with that plant)
+  final plants = const ['All', 'Tomato', 'Sweet basil', 'Lettuce'];
 
   Streak streak = const Streak(currentStreak: 0, longestStreak: 0);
   List<Goal> goals = [];
@@ -175,7 +176,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
 
   Future<void> _claimMilestone(Milestone m) async {
     try {
-      await _service.claimMilestone(m.id);
+      await _service.claimMilestone(m.slug);
       await _loadData();
       toast('Claim sent. A moderator will approve ${m.title} soon.');
     } on ApiException catch (e) {

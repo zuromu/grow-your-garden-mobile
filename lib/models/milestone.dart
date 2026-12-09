@@ -4,6 +4,7 @@ enum MilestoneStatus { claimed, claimable, pending, inProgress }
 class Milestone {
   const Milestone({
     required this.id,
+    this.slug = '',
     required this.title,
     this.description = '',
     required this.targetValue,
@@ -15,6 +16,8 @@ class Milestone {
   });
 
   final int id;
+  // The Django API claims milestones by slug
+  final String slug;
   final String title;
   final String description;
   final int targetValue;
@@ -31,6 +34,27 @@ class Milestone {
   String get plant => 'All';
 
   factory Milestone.fromJson(Map<String, dynamic> json) {
+    // The Django API sends a card: {milestone: {...}, percent, claimed, pending, ready}
+    if (json['milestone'] is Map) {
+      final m = Map<String, dynamic>.from(json['milestone'] as Map);
+      final target = (m['target'] as num?)?.toInt() ?? 1;
+      final percent = (json['percent'] as num?)?.toInt() ?? 0;
+      final claimed = json['claimed'] == true;
+      final pending = json['pending'] == true;
+      final slug = m['slug']?.toString() ?? '';
+      return Milestone(
+        id: slug.hashCode,
+        slug: slug,
+        title: m['title']?.toString() ?? '',
+        description: m['description']?.toString() ?? '',
+        targetValue: target,
+        currentValue: (target * percent / 100).round(),
+        isUnlocked: json['ready'] == true || claimed,
+        // A pending claim is waiting for an admin, so it can't be claimed again
+        isClaimed: claimed || pending,
+        badgeIcon: m['metric']?.toString(),
+      );
+    }
     return Milestone(
       id: json['id'] as int,
       title: json['title'] as String? ?? '',

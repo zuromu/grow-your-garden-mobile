@@ -39,14 +39,15 @@ class Goal {
     return Goal(
       id: json['id'] as int,
       title: json['title'] as String? ?? '',
-      description: json['description'] as String? ?? '',
-      targetValue: (json['target_value'] as num?)?.toInt() ?? 1,
-      currentValue: (json['current_value'] as num?)?.toInt() ?? 0,
-      unit: json['unit'] as String? ?? '',
-      deadline: json['deadline'] != null
-          ? DateTime.tryParse(json['deadline'] as String)
+      // The Django API names: reason, target, done, finish_by, is_complete
+      description: (json['description'] ?? json['reason']) as String? ?? '',
+      targetValue: ((json['target_value'] ?? json['target']) as num?)?.toInt() ?? 1,
+      currentValue: ((json['current_value'] ?? json['done']) as num?)?.toInt() ?? 0,
+      unit: (json['unit'] ?? json['plant_name']) as String? ?? '',
+      deadline: (json['deadline'] ?? json['finish_by']) != null
+          ? DateTime.tryParse((json['deadline'] ?? json['finish_by']) as String)
           : null,
-      isCompleted: json['is_completed'] as bool? ?? false,
+      isCompleted: (json['is_completed'] ?? json['is_complete']) as bool? ?? false,
       isClaimed: json['is_claimed'] as bool? ?? false,
       xpReward: (json['xp_reward'] as num?)?.toInt() ?? 0,
     );
