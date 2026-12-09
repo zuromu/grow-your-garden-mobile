@@ -418,8 +418,9 @@ class _GardenPageState extends State<GardenPage> {
                           onPressed: () => Navigator.pop(ctx, false),
                           child: const Text('Cancel'),
                         ),
-                        TextButton(
+                        FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                           child: const Text('Delete'),
                         ),
                       ],
