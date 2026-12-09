@@ -9,11 +9,6 @@ app:
   envs:
     - FLUTTER_VERSION: 3.47.9
 
-meta:
-  bitrise.io:
-    stack: linux-docker-android-22.04
-    machine_type_id: standard
-
 trigger_map:
   - tag: v*
     workflow: release
