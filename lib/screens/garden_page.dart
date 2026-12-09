@@ -671,8 +671,9 @@ class _GardenPageState extends State<GardenPage> {
               behavior: HitTestBehavior.opaque,
               onTap: () {
                 final username = (post['username'] ?? '').toString();
-                if (username.isNotEmpty)
+                if (username.isNotEmpty) {
                   context.push(AppRoutes.profile(username));
+                }
               },
               child: Row(
                 children: [
