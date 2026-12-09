@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 
 import '../models/achievements_overview.dart';
 import '../models/goal.dart';
-import '../models/milestone.dart';
 import 'event_service.dart' show EventService, ApiException;
 
 class AchievementsService {
@@ -20,19 +19,46 @@ class AchievementsService {
         if (token != null) 'Authorization': 'Token $token',
       };
 
-  /// 1. Ambil seluruh data achievements (goals, milestones, streak)
+  // Django: /achievements/api/v1/achievements/ (goals/, goals/<id>/, goals/<id>/log/,
+  // milestones/, milestones/<slug>/claim/)
+  static const _base = '/achievements/api/v1/achievements';
+
+  /// 1. Goals and milestones together (the API has two lists, no single overview)
   Future<AchievementsOverview> getOverview() async {
-    final response = await _send(
-      () => _client.get(
-        _uri('/achievements/api/v1/'),
-        headers: _headers,
-      ),
-    );
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return AchievementsOverview.fromJson(data);
+    final results = await Future.wait([
+      _send(() => _client.get(_uri('$_base/goals/'), headers: _headers)),
+      _send(() => _client.get(_uri('$_base/milestones/'), headers: _headers)),
+    ]);
+    return AchievementsOverview.fromJson({
+      'goals': jsonDecode(results[0].body),
+      'milestones': jsonDecode(results[1].body),
+    });
   }
 
-  /// 2. Buat goal baru
+  Map<String, int>? _plantIds;
+
+  /// The goal API wants the plant's id; the form picks a plant by name.
+  Future<int> _plantId(String name) async {
+    _plantIds ??= {
+      for (final p in jsonDecode((await _send(() => _client.get(_uri('/community/api/v1/plants/'), headers: _headers))).body) as List)
+        (p['name'] as String).toLowerCase(): (p['id'] as num).toInt(),
+    };
+    final id = _plantIds![name.toLowerCase()];
+    if (id == null) throw ApiException('That plant is not in the plant list yet. Pick another one.');
+    return id;
+  }
+
+  Map<String, dynamic> _goalBody(String title, String description, int targetValue, DateTime? deadline, int plantId) => {
+        'title': title,
+        'plant': plantId,
+        'reason': description,
+        'target': targetValue,
+        'finish_by': deadline == null
+            ? null
+            : '${deadline.year.toString().padLeft(4, '0')}-${deadline.month.toString().padLeft(2, '0')}-${deadline.day.toString().padLeft(2, '0')}',
+      };
+
+  /// 2. New goal
   Future<Goal> createGoal({
     required String title,
     String description = '',
@@ -40,17 +66,12 @@ class AchievementsService {
     String unit = '',
     DateTime? deadline,
   }) async {
+    final plantId = await _plantId(unit);
     final response = await _send(
       () => _client.post(
-        _uri('/achievements/api/v1/goals/'),
+        _uri('$_base/goals/'),
         headers: {..._headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'title': title,
-          'description': description,
-          'target_value': targetValue,
-          if (unit.isNotEmpty) 'unit': unit,
-          if (deadline != null) 'deadline': deadline.toIso8601String(),
-        }),
+        body: jsonEncode(_goalBody(title, description, targetValue, deadline, plantId)),
       ),
     );
     return Goal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
@@ -65,66 +86,38 @@ class AchievementsService {
     String unit = '',
     DateTime? deadline,
   }) async {
+    final plantId = await _plantId(unit);
     final response = await _send(
       () => _client.patch(
-        _uri('/achievements/api/v1/goals/$goalId/'),
+        _uri('$_base/goals/$goalId/'),
         headers: {..._headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'title': title,
-          'description': description,
-          'target_value': targetValue,
-          'unit': unit,
-          'deadline': deadline?.toIso8601String(),
-        }),
+        body: jsonEncode(_goalBody(title, description, targetValue, deadline, plantId)),
       ),
     );
     return Goal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
-  /// 4. Hapus goal
+  /// 4. Delete goal
   Future<void> deleteGoal(int goalId) async {
-    await _send(
-      () => _client.delete(
-        _uri('/achievements/api/v1/goals/$goalId/'),
-        headers: _headers,
-      ),
-    );
+    await _send(() => _client.delete(_uri('$_base/goals/$goalId/'), headers: _headers));
   }
 
-  /// 5. Log progress pada goal (misal tambah +1 atau set nilai baru)
+  /// 5. Log progress (adds `increment` to the goal), then return the updated goal
   Future<Goal> logGoalProgress(int goalId, {int increment = 1}) async {
-    final response = await _send(
+    await _send(
       () => _client.post(
-        _uri('/achievements/api/v1/goals/$goalId/progress/'),
+        _uri('$_base/goals/$goalId/log/'),
         headers: {..._headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({'increment': increment}),
+        body: jsonEncode({'amount': increment}),
       ),
     );
+    final response = await _send(() => _client.get(_uri('$_base/goals/$goalId/'), headers: _headers));
     return Goal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 
-  /// 6a. Claim hadiah goal yang sudah selesai
-  Future<Goal> claimGoal(int goalId) async {
-    final response = await _send(
-      () => _client.post(
-        _uri('/achievements/api/v1/goals/$goalId/claim/'),
-        headers: _headers,
-      ),
-    );
-    return Goal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
-  }
-
-  /// 6b. Claim hadiah milestone yang sudah terbuka
-  Future<Milestone> claimMilestone(int milestoneId) async {
-    final response = await _send(
-      () => _client.post(
-        _uri('/achievements/api/v1/milestones/$milestoneId/claim/'),
-        headers: _headers,
-      ),
-    );
-    return Milestone.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
-    );
+  /// 6. Claim a milestone badge (by slug). An admin approves it on the website.
+  Future<void> claimMilestone(String slug) async {
+    await _send(() => _client.post(_uri('$_base/milestones/$slug/claim/'), headers: _headers));
   }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
