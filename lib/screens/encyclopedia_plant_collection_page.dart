@@ -79,7 +79,7 @@ class _EncyclopediaPlantCollectionPageState extends State<EncyclopediaPlantColle
         ),
       ),
     );
-    controller.dispose();
+    // No dispose: the sheet is still animating out and using the field (see garden_page).
     if (name == null || name.isEmpty) return;
     try {
       await _service.createCollection(name);

@@ -151,10 +151,9 @@ class _GardenPageState extends State<GardenPage> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      username.dispose();
-      password.dispose();
-    });
+    );
+    // No dispose here: the sheet is still animating out and using its fields
+    // (disposing early gave a red '_dependents.isEmpty' screen). They are freed with the sheet.
   }
 
   Future<void> _openComposer([Map<String, dynamic>? existing]) async {
@@ -361,7 +360,8 @@ class _GardenPageState extends State<GardenPage> {
         ),
       ),
     );
-    caption.dispose();
+    // No dispose here: the sheet is still animating out and using its fields
+    // (disposing early gave a red '_dependents.isEmpty' screen). They are freed with the sheet.
   }
 
   Future<void> _like(Map<String, dynamic> post) async {
@@ -592,7 +592,8 @@ class _GardenPageState extends State<GardenPage> {
         },
       ),
     );
-    input.dispose();
+    // No dispose here: the sheet is still animating out and using its fields
+    // (disposing early gave a red '_dependents.isEmpty' screen). They are freed with the sheet.
   }
 
   Widget _image(String url, {double? height, double radius = 14}) => ClipRRect(
