@@ -7,6 +7,8 @@ import 'providers/auth_provider.dart';
 import 'providers/profile_provider.dart';
 
 void main() {
+  // Plugins (the saved login) can only be read after Flutter has started
+  WidgetsFlutterBinding.ensureInitialized();
   // One AuthProvider for the whole app. load() brings back a saved login,
   // and the router listens to it to follow login and logout.
   final auth = AuthProvider()..load();

@@ -24,10 +24,14 @@ class AuthProvider extends ChangeNotifier {
 
   /// Call once when the app starts, so a saved login comes back.
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString(_tokenKey);
-    _ready = true;
-    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _token = prefs.getString(_tokenKey);
+    } finally {
+      // Even if the saved login can't be read, stop waiting and show the guest view
+      _ready = true;
+      notifyListeners();
+    }
   }
 
   /// Logs in with Django's POST /api/login/. Throws ApiException with the
