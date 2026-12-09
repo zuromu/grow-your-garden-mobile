@@ -9,6 +9,7 @@ import '../models/question.dart';
 import '../providers/auth_provider.dart';
 import '../services/community_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/motion.dart';
 import 'events_page.dart' show MessageBox;
 import '../services/event_service.dart' show ApiException;
 import 'event_detail_page.dart' show showLoginSheet;
@@ -273,10 +274,16 @@ class _CommunityPageState extends State<CommunityPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         itemCount: _items.length,
-        itemBuilder: (context, i) => QuestionCard(
-          question: _items[i],
-          onVote: () => _vote(_items[i]),
-          onTap: () => _openThread(_items[i]),
+        itemBuilder: (context, i) => EnterUp(
+          key: ValueKey(_items[i].id),
+          index: i,
+          child: Pressable(
+            child: QuestionCard(
+              question: _items[i],
+              onVote: () => _vote(_items[i]),
+              onTap: () => _openThread(_items[i]),
+            ),
+          ),
         ),
       ),
     );

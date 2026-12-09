@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/garden_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/motion.dart';
 import '../widgets/event_card.dart' show PlantTag;
 import '../widgets/pill_chip.dart';
 
@@ -366,6 +367,7 @@ class _GardenPageState extends State<GardenPage> {
   Future<void> _like(Map<String, dynamic> post) async {
     _requireLogin('like posts', () async {
       final wanted = post['is_liked'] != true;
+      if (wanted) HapticFeedback.lightImpact();
       try {
         final data = await _api.setLike(post['id'].toString(), wanted);
         if (mounted) {
@@ -676,7 +678,11 @@ class _GardenPageState extends State<GardenPage> {
             ),
           ),
           if ((post['photo_url'] ?? '').toString().isNotEmpty)
-            _image(post['photo_url'].toString(), height: 420, radius: 0),
+            DoubleTapHeart(
+              // Double tap likes (never unlikes), like on Instagram
+              onDoubleTap: () { if (post['is_liked'] != true) _like(post); },
+              child: _image(post['photo_url'].toString(), height: 420, radius: 0),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 4, 12, 12),
             child: Column(
@@ -1034,7 +1040,8 @@ class _GardenPageState extends State<GardenPage> {
                           () => _filterTo('all'),
                         )
                 else
-                  ..._posts.map(_postCard),
+                  for (final (i, post) in _posts.indexed)
+                    EnterUp(key: ValueKey(post['id']), index: i, child: Pressable(child: _postCard(post))),
                 if ((_overview['upcoming_events'] as List?)?.isNotEmpty == true)
                   _featureCard(
                     Column(

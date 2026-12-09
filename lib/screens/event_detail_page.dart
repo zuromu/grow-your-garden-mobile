@@ -80,6 +80,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _rsvp(Event event, bool going) async {
+    if (going) HapticFeedback.mediumImpact();
     // Change the screen right away, then undo it if the server says no
     setState(() {
       _busy = true;

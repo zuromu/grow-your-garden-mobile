@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/event.dart';
 import '../services/event_service.dart';
+import '../widgets/motion.dart';
 import '../widgets/event_card.dart';
 
 import 'event_detail_page.dart';
@@ -255,9 +256,15 @@ class _EventsPageState extends State<EventsPage> {
             return Column(children: [
               for (var i = 0; i < items.length; i++) ...[
                 if (i > 0) const SizedBox(height: 12),
-                featureFirst && i == 0
-                    ? EventCard(event: items[i], onTap: () => _openEvent(items[i]))
-                    : EventRow(event: items[i], onTap: () => _openEvent(items[i])),
+                EnterUp(
+                  key: ValueKey(items[i].id),
+                  index: i,
+                  child: Pressable(
+                    child: featureFirst && i == 0
+                        ? EventCard(event: items[i], onTap: () => _openEvent(items[i]))
+                        : EventRow(event: items[i], onTap: () => _openEvent(items[i])),
+                  ),
+                ),
               ],
             ]);
           }
@@ -269,7 +276,7 @@ class _EventsPageState extends State<EventsPage> {
               for (final event in items)
                 SizedBox(
                   width: cardWidth,
-                  child: EventCard(event: event, onTap: () => _openEvent(event)),
+                  child: Pressable(child: EventCard(event: event, onTap: () => _openEvent(event))),
                 ),
             ],
           );

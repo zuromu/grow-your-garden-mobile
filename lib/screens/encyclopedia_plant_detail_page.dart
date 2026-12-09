@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 
 import '../models/event.dart';
@@ -325,14 +326,14 @@ class _DetailSkeleton extends StatelessWidget {
     Widget block(double height, {double? width}) => Container(
       height: height, width: width, margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(14)));
-    return ListView(physics: const NeverScrollableScrollPhysics(), children: [
+    return Shimmer(child: ListView(physics: const NeverScrollableScrollPhysics(), children: [
       Container(height: 330, color: AppColors.brandTint),
       Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         block(24, width: 120), block(36, width: 220), block(14), block(14), block(14, width: 200),
         const SizedBox(height: 8),
         Row(children: [Expanded(child: block(90)), const SizedBox(width: 12), Expanded(child: block(90))]),
       ])),
-    ]);
+    ]));
   }
 }
 
