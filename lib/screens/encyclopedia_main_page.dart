@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/plants_provider.dart';
 import '../services/plant_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pill_chip.dart';
 import '../widgets/plant_card.dart';
 
 class EncyclopediaMainPage extends StatefulWidget {
@@ -60,6 +61,15 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
     await _collectionsFuture;
   }
 
+  void _openFilters(PlantsProvider state) => showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => _FilterSheet(state: state),
+  );
+
   @override
   void dispose() { _debounce?.cancel(); _search.dispose(); _plants.dispose(); super.dispose(); }
 
@@ -71,8 +81,11 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
       appBar: AppBar(
         title: const Text('Plants'),
         backgroundColor: AppColors.page,
-        actions: [IconButton(onPressed: () => context.push('/encyclopedia/collections'),
-          icon: const Icon(Icons.bookmark_border, color: AppColors.brand, size: 28))],
+        actions: [Padding(padding: const EdgeInsets.only(right: 16), child: IconButton(
+          tooltip: 'Your collections',
+          onPressed: () => context.push('/encyclopedia/collections'),
+          style: IconButton.styleFrom(backgroundColor: AppColors.brandSoft, fixedSize: const Size(40, 40)),
+          icon: const Icon(Icons.bookmark_border, color: AppColors.ink, size: 24)))],
       ),
       body: RefreshIndicator(onRefresh: _refresh, child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -82,31 +95,25 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
               filled: true, fillColor: AppColors.brandTint, contentPadding: const EdgeInsets.symmetric(vertical: 10),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none))),
           const SizedBox(height: 12),
-          Consumer<PlantsProvider>(builder: (context, state, _) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal, child: Row(children: [
-              for (final entry in PlantsProvider.categories.entries) ...[
-                _FilterPill(label: entry.value, selected: state.category == entry.key,
-                  onTap: () => state.setCategory(entry.key)), const SizedBox(width: 7),
+          Consumer<PlantsProvider>(builder: (context, state, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FadingRow(children: [
+                _FiltersButton(count: state.activeCount, onTap: () => _openFilters(state)),
+                for (final entry in PlantsProvider.categories.entries)
+                  PillChip(label: entry.value, selected: state.category == entry.key,
+                    onTap: () => state.setCategory(entry.key)),
+              ]),
+              if (state.activeCount > 0) ...[
+                const SizedBox(height: 12),
+                _AppliedBar(state: state),
               ],
-              PopupMenuButton<String>(
-                tooltip: 'Filter by difficulty',
-                onSelected: state.setDifficulty,
-                itemBuilder: (_) => PlantsProvider.difficulties.entries.map((entry) =>
-                  PopupMenuItem(value: entry.key, child: Text(entry.value))).toList(),
-                child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: state.difficulty.isEmpty ? Colors.white : AppColors.brandTint,
-                    borderRadius: BorderRadius.circular(24), border: Border.all(color: AppColors.line)),
-                  child: Row(children: [const Icon(Icons.tune, size: 15), const SizedBox(width: 5),
-                    Text(state.difficulty.isEmpty ? 'Filter' : PlantsProvider.difficulties[state.difficulty]!,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))])),
-              ),
-            ]),
+            ],
           )),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Your collections', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFamily: bodyFont, fontSize: 15, fontWeight: FontWeight.w900)),
+            Text('Your collections', style: Theme.of(context).textTheme.titleMedium),
             TextButton(onPressed: () => context.push('/encyclopedia/collections'),
-              child: const Text('See all', style: TextStyle(color: AppColors.brand, fontWeight: FontWeight.w900))),
+              child: const Text('See all', style: TextStyle(color: AppColors.brand, fontSize: 14, fontWeight: FontWeight.w700))),
           ]),
           SizedBox(height: 72, child: FutureBuilder<List<Map<String, dynamic>>>(
             future: _collectionsFuture, builder: (context, snapshot) {
@@ -153,21 +160,26 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
             if (state.loading) {
               return LayoutBuilder(builder: (context, constraints) {
                 final columns = constraints.maxWidth >= 600 ? 3 : 2;
-                final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
-                return Wrap(spacing: 12, runSpacing: 12, children: [
+                final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+                return Wrap(spacing: 16, runSpacing: 16, children: [
                   for (var i = 0; i < columns * 2; i++) SizedBox(width: width, child: const PlantCardSkeleton()),
                 ]);
               });
             }
             if (state.error != null) return _Notice(title: "Couldn't load plants", message: state.error.toString(), onRetry: state.load);
-            if (state.plants.isEmpty) return const _Notice(title: 'No plants found', message: 'Try another search or filter.');
+            if (state.plants.isEmpty) {
+              return state.activeCount == 0
+                ? const _Notice(title: 'No plants found', message: 'Try another name.')
+                : _Notice(title: 'No plants found', message: 'Try another name, or remove the ${_filterNames(state).join(', ')} filter.',
+                    actionLabel: 'Clear filters', onAction: () async => state.clearFilters());
+            }
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Showing ${state.plants.length} plants', style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
-              const SizedBox(height: 10),
+              Text('Showing ${state.plants.length} plants', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft)),
+              const SizedBox(height: 16),
               LayoutBuilder(builder: (context, constraints) {
                 final columns = constraints.maxWidth >= 600 ? 3 : 2;
-                final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
-                return Wrap(spacing: 12, runSpacing: 12, children: [
+                final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+                return Wrap(spacing: 16, runSpacing: 16, children: [
                   for (final Plant plant in state.plants)
                     SizedBox(width: width, child: PlantCard(plant: plant, service: _service,
                       onTap: () => context.push('/encyclopedia/plants/${plant.slug}'))),
@@ -181,20 +193,10 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
   );
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({required this.label, required this.selected, required this.onTap});
-  final String label; final bool selected; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(24),
-    child: Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-      decoration: BoxDecoration(color: selected ? AppColors.brand : Colors.white, borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: selected ? AppColors.brand : AppColors.line)),
-      child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: selected ? Colors.white : AppColors.ink))));
-}
-
 class _Notice extends StatelessWidget {
-  const _Notice({required this.title, required this.message, this.onRetry});
+  const _Notice({required this.title, required this.message, this.onRetry, this.onAction, this.actionLabel});
   final String title; final String message; final Future<void> Function()? onRetry;
+  final Future<void> Function()? onAction; final String? actionLabel;
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(top: 8),
@@ -207,10 +209,138 @@ class _Notice extends StatelessWidget {
       Text(title, textAlign: TextAlign.center, style: const TextStyle(fontFamily: titleFont, fontSize: 22, color: AppColors.ink)),
       const SizedBox(height: 6),
       Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.inkSoft)),
-      if (onRetry != null) ...[
+      if (onRetry != null || onAction != null) ...[
         const SizedBox(height: 16),
-        FilledButton(onPressed: onRetry, style: FilledButton.styleFrom(backgroundColor: AppColors.brand), child: const Text('Try again')),
+        FilledButton(onPressed: onRetry ?? onAction, style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
+          child: Text(onRetry != null ? 'Try again' : actionLabel!)),
       ],
     ]),
   );
+}
+
+List<String> _filterNames(PlantsProvider state) => [
+  if (state.category != 'all') PlantsProvider.categories[state.category]!,
+  for (final level in state.levels) PlantsProvider.difficulties[level]!,
+];
+
+/// "Filters" button with a count badge once something is filtered.
+class _FiltersButton extends StatelessWidget {
+  const _FiltersButton({required this.count, required this.onTap});
+  final int count; final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: count == 0 ? Colors.white : AppColors.brandTint,
+    shape: StadiumBorder(side: BorderSide(color: count == 0 ? AppColors.line : AppColors.brand)),
+    child: InkWell(onTap: onTap, customBorder: const StadiumBorder(), child: Container(
+      height: 36, padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.tune, size: 18, color: AppColors.ink),
+        const SizedBox(width: 6),
+        const Text('Filters', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        if (count > 0) ...[
+          const SizedBox(width: 6),
+          Container(width: 20, height: 20, alignment: Alignment.center,
+            decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
+            child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
+        ],
+      ]),
+    )),
+  );
+}
+
+/// One removable chip per active filter, plus "Clear all".
+class _AppliedBar extends StatelessWidget {
+  const _AppliedBar({required this.state});
+  final PlantsProvider state;
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 32, child: Row(children: [
+    Expanded(child: ListView(scrollDirection: Axis.horizontal, children: [
+      if (state.category != 'all')
+        _AppliedChip(label: PlantsProvider.categories[state.category]!, onRemove: () => state.setCategory('all')),
+      for (final level in state.levels)
+        _AppliedChip(label: PlantsProvider.difficulties[level]!, onRemove: () => state.removeLevel(level)),
+    ])),
+    TextButton(onPressed: state.clearFilters,
+      child: const Text('Clear all', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.brand))),
+  ]));
+}
+
+class _AppliedChip extends StatelessWidget {
+  const _AppliedChip({required this.label, required this.onRemove});
+  final String label; final VoidCallback onRemove;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(right: 8), child: Material(
+    color: AppColors.brandTint, shape: const StadiumBorder(),
+    child: InkWell(onTap: onRemove, customBorder: const StadiumBorder(), child: Container(
+      height: 32, padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
+        const SizedBox(width: 6),
+        Icon(Icons.close, size: 16, color: AppColors.ink, semanticLabel: 'Remove $label filter'),
+      ]),
+    )),
+  ));
+}
+
+/// Bottom sheet: category (pick one) and care level (pick any).
+/// Changes apply only on "Show N plants"; closing the sheet discards them.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.state});
+  final PlantsProvider state;
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String _category = widget.state.category;
+  late Set<String> _levels = {...widget.state.levels};
+
+  Widget _group(String title, String hint, List<Widget> chips) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink))),
+        Text(hint, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft)),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: chips),
+    ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.state.matching(_category, _levels).length;
+    return SafeArea(child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Center(child: Container(width: 36, height: 4,
+          decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)))),
+        const SizedBox(height: 20),
+        const Text('Filters', style: TextStyle(fontFamily: titleFont, fontSize: 24, color: AppColors.ink)),
+        const SizedBox(height: 20),
+        _group('Category', 'Pick one', [
+          for (final entry in PlantsProvider.categories.entries)
+            PillChip(label: entry.value, selected: _category == entry.key,
+              onTap: () => setState(() => _category = entry.key)),
+        ]),
+        const SizedBox(height: 20),
+        _group('Care level', 'Pick any', [
+          for (final entry in PlantsProvider.difficulties.entries)
+            PillChip(label: entry.value, check: true, selected: _levels.contains(entry.key),
+              onTap: () => setState(() => _levels.contains(entry.key) ? _levels.remove(entry.key) : _levels.add(entry.key))),
+        ]),
+        const SizedBox(height: 20),
+        Row(children: [
+          SizedBox(height: 52, child: TextButton(
+            onPressed: () => setState(() { _category = 'all'; _levels = {}; }),
+            style: TextButton.styleFrom(shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 20)),
+            child: const Text('Clear all', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.brand)))),
+          const SizedBox(width: 12),
+          Expanded(child: SizedBox(height: 52, child: FilledButton(
+            onPressed: () { widget.state.apply(_category, _levels); Navigator.pop(context); },
+            style: FilledButton.styleFrom(backgroundColor: AppColors.brand, shape: const StadiumBorder()),
+            child: Text('Show $count ${count == 1 ? 'plant' : 'plants'}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))))),
+        ]),
+      ]),
+    ));
+  }
 }

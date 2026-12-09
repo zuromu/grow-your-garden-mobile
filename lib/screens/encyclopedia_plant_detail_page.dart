@@ -106,19 +106,22 @@ class _EncyclopediaPlantDetailPageState extends State<EncyclopediaPlantDetailPag
           color: Colors.white,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 8, children: [
-              _Tag(plant.categoryLabel, AppColors.brandTint),
-              _Tag(plant.difficulty.isEmpty ? 'Plant' : _cap(plant.difficulty), const Color(0xFFF3E8A8)),
+              _Tag(plant.categoryLabel, AppColors.brandTint, text: AppColors.brand),
+              if (plant.difficulty.isNotEmpty) _Tag(_cap(plant.difficulty), switch (plant.difficulty) {
+                'easy' => AppColors.brandTint, 'hard' => const Color(0xFFFFB8B9), _ => const Color(0xFFF5E5A8),
+              }, text: plant.difficulty == 'easy' ? AppColors.brand : AppColors.ink),
             ]),
             const SizedBox(height: 12),
             Text(plant.name, style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 2),
-            Text(plant.scientificName, style: const TextStyle(color: AppColors.inkSoft, fontStyle: FontStyle.italic)),
+            Text(plant.scientificName, style: const TextStyle(color: AppColors.inkSoft, fontSize: 14, fontStyle: FontStyle.italic)),
             const SizedBox(height: 16),
             Text(plant.description.isEmpty ? 'Learn how to care for ${plant.name} in your garden.' : plant.description,
-              style: const TextStyle(color: AppColors.inkSoft, height: 1.5, fontSize: 13)),
+              style: const TextStyle(color: AppColors.inkSoft, height: 1.5, fontSize: 16)),
             const SizedBox(height: 18),
-            GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2,
-              mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.45, children: [
+            GridView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2,
+                mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 96), children: [
                 _CareTile(icon: Icons.wb_sunny_outlined, title: 'SUNLIGHT', value: _cap(plant.sunlight.replaceAll('_', ' '))),
                 _CareTile(icon: Icons.water_drop_outlined, title: 'WATERING', value: plant.wateringEvery.isNotEmpty ? 'Every ${plant.wateringEvery}' : _cap(plant.watering)),
                 _CareTile(icon: Icons.eco_outlined, title: 'CARE LEVEL', value: _cap(plant.difficulty)),
@@ -157,17 +160,18 @@ class _CircleButton extends StatelessWidget {
   @override Widget build(BuildContext context) => Material(color: Colors.white, shape: const CircleBorder(), child: IconButton(onPressed: onTap, icon: Icon(icon, color: AppColors.ink)));
 }
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, this.color); final String text; final Color color;
-  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)));
+  const _Tag(this.label, this.color, {this.text = AppColors.ink}); final String label; final Color color; final Color text;
+  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)),
+    child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: text)));
 }
 class _CareTile extends StatelessWidget {
   const _CareTile({required this.icon, required this.title, required this.value}); final IconData icon; final String title; final String value;
-  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
-    color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: AppColors.ink, size: 21), const SizedBox(height: 6),
-        Text(title, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: AppColors.inkSoft)),
-        const SizedBox(height: 3), Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.ink)),
+  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
+    color: AppColors.brandTint, borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: AppColors.ink, size: 24), const SizedBox(height: 4),
+        Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.inkSoft)),
+        const SizedBox(height: 2), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
       ]));
 }
 
@@ -228,9 +232,9 @@ class _GuideLine extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(14)),
-    child: Text(text, style: const TextStyle(color: AppColors.ink, height: 1.4, fontSize: 13)),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)),
+    child: Text(text, style: const TextStyle(color: AppColors.ink, height: 1.4, fontSize: 14)),
   );
 }
 
