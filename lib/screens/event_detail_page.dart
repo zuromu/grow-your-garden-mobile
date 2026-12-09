@@ -223,7 +223,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
         // Photo with floating back and share buttons, and the sheet's rounded top over its bottom edge
         Stack(
           children: [
-            EventCover(event: event, height: 300),
+            EventCover(event: event, height: 320),
             Positioned(
               left: 0,
               right: 0,
@@ -303,7 +303,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               const SizedBox(height: 24),
               const Text('About', style: _heading),
               const SizedBox(height: 8),
-              Text(event.description, style: const TextStyle(color: eventInk, height: 1.5, fontSize: 15)),
+              Text(event.description, style: const TextStyle(color: eventInkSoft, height: 1.5, fontSize: 16)),
               if (bring.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const Text('What to bring', style: _heading),
@@ -434,12 +434,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
       } else {
         onPressed = () => _rsvp(event, true);
       }
-      left = Expanded(child: Text(count, style: const TextStyle(fontWeight: FontWeight.w800, color: eventInk)));
+      left = Expanded(child: Text(count, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: eventInk)));
       right = FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: event.isGoing ? eventBrand : eventInk,
-          minimumSize: const Size(120, 48),
+          backgroundColor: event.isGoing ? eventSoft : eventBrand,
+          foregroundColor: event.isGoing ? eventInk : Colors.white,
+          minimumSize: const Size(120, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
         ),
         // Fades between RSVP and Going ✓ instead of jumping
         child: AnimatedSwitcher(
