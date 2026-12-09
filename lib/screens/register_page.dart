@@ -99,7 +99,8 @@ class _RegisterPageState extends State<RegisterPage> {
     return Scaffold(
       // A way out for guests: back to where they came from, or to the Garden
       appBar: widget.onClose == null ? null : AppBar(
-        backgroundColor: Colors.transparent,
+        // Page colour (not transparent) so the clock and battery stay dark and readable
+        backgroundColor: AppColors.page,
         leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: widget.onClose),
       ),
       body: SafeArea(

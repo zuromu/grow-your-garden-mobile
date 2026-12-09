@@ -26,7 +26,22 @@ class AuthProvider extends ChangeNotifier {
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _token = prefs.getString(_tokenKey);
+      var saved = prefs.getString(_tokenKey);
+      // A saved token can die on the server (logged out elsewhere, database reset).
+      // Check it once, before any screen uses it, so none gets stuck on "Invalid token".
+      // Offline or a slow server keeps the login.
+      if (saved != null) {
+        try {
+          final check = await _client
+              .get(ProfileService().uri('/api/profile/'), headers: {'Authorization': 'Token $saved'})
+              .timeout(const Duration(seconds: 4));
+          if (check.statusCode == 401) {
+            saved = null;
+            await prefs.remove(_tokenKey);
+          }
+        } catch (_) {}
+      }
+      _token = saved;
     } finally {
       // Even if the saved login can't be read, stop waiting and show the guest view
       _ready = true;
