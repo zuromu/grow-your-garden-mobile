@@ -14,8 +14,8 @@ We made two promo videos.
 
 | Grow Your Garden promo | "In this town" (Roblox) |
 |---|---|
-| [![Grow Your Garden promo on YouTube](https://img.youtube.com/vi/kQ-4jORSWzw/hqdefault.jpg)](https://youtu.be/kQ-4jORSWzw) | [![In this town promo](docs/promo/in-this-town.jpg)](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/in-this-town.mp4) |
-| By William. [Watch on YouTube](https://youtu.be/kQ-4jORSWzw) | By Ahmad. [Watch or download (MP4)](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/in-this-town.mp4) |
+| [![Grow Your Garden promo on YouTube](https://img.youtube.com/vi/kQ-4jORSWzw/hqdefault.jpg)](https://youtu.be/kQ-4jORSWzw) | [![In this town promo on Instagram](docs/promo/in-this-town.jpg)](https://www.instagram.com/p/Dgu20YNOqN_/) |
+| [Watch on YouTube](https://youtu.be/kQ-4jORSWzw) | [Watch on Instagram](https://www.instagram.com/p/Dgu20YNOqN_/) or [download the MP4](https://github.com/zuromu/grow-your-garden-mobile/releases/download/v1.0.0/in-this-town.mp4) |
 
 ## Contents
 
@@ -31,6 +31,7 @@ We made two promo videos.
 10. [Git flow](#10-git-flow)
 11. [Adding your module to the app](#11-adding-your-module-to-the-app)
 12. [Credits](#12-credits)
+13. [AI disclosure](#13-ai-disclosure)
 
 ## 1. Application Description
 
@@ -238,3 +239,49 @@ The app shell, theme and login are already set up, so a new module only needs it
   - Filmed in Roblox Studio with free models from the Roblox Creator Store.
   - Music: "Sneaky Snitch", "Fluffing a Duck" and "Wholesome" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - The narrator voice is AI generated with ElevenLabs.
+
+## 13. AI Disclosure
+
+Each of us wrote our own note about how we used AI. The chat links are the shared chats where we kept them.
+
+### Ahmad (Plant Event)
+
+I used Claude (Claude Code in the desktop app) as my main assistant for the Plant Event module, the shared app setup (theme, navigation, CI, APK release and signing), the Figma mobile screens (through the Figma connector), testing, and the promo video.
+
+**Prompt strategy:** I gave it fixed rules in a CLAUDE.md file. It had to explain things step by step, plan big changes first, never touch other members' modules without asking, and never commit secrets. Early on I typed most of the code myself from its explanations. Near the deadline I let it write and fix code directly and open pull requests. I reviewed each PR, ran the tests, and tested the app myself on my phone before merging. I also had it run a full test pass of every screen and audit the code for bugs.
+
+**AI limitations and manual fixes:** it made real mistakes that I had to catch. It merged one PR while a check was still failing, and reset the wrong branch once; both were fixed right away. It introduced a bug that showed a red error screen on iPhone after closing a sheet, which we only found by testing on a real device. It also misread our API paths at first, and during the promo video render it overloaded my laptop until it ran out of memory. The promo video's Roblox scenes and edit were scripted with Claude, and the narrator voice is AI generated with ElevenLabs. No AI images are used in the app or in Figma.
+
+Chat: https://claude.ai/code/cshk_01Wf5j8t68XmHzxmHaXXQrziARtWoExycMp6fpT7a45pvh
+
+### Sarah (Ala) (Profile and Auth)
+
+ChatGPT (OpenAI) was used as my AI assistance tool during the development of our Grow Your Garden mobile application. I used it to analyze the provided Figma designs and project repositories, identify the required auth-profile management features, and help plan the Flutter application development workflow. I used the AI-generated suggestions and guidance as references throughout the development process. However, all implementation decisions, code modifications, and final testing were reviewed and carried out while finishing the project.
+
+Chat: https://chatgpt.com/share/6b19709f-4d04-83ec-b2ff-051ef7dd3520
+
+### Meuthia (Achievements)
+
+I used Google Gemini as my main assistant for the Achievements, Goals, and Milestones module, connecting it to the "You" profile screen (`profile_page.dart`), and building the Django JSON API endpoints to link the Flutter app with our existing backend.
+
+**Prompt strategy:** I provided context from our existing files (models.py, views.py, urls.py, and shared theme files) along with screenshots of the Figma designs and local test runs so its suggestions matched our codebase. I asked it to explain errors and steps clearly, adapt to our team's shared AppColors and AppText styles, and help diagnose flutter analyze warnings and network errors. I applied the changes step by step, verified static analysis with flutter analyze, and tested the screens locally on Chrome against our Django server before pushing to the feat/achievements branch.
+
+**AI limitations and manual fixes:** It made several mistakes that I had to catch and fix manually. Early on, it generated duplicate model definitions inside achievements_widgets.dart, causing ambiguous import errors that I had to clean up so everything imported from models/. It also used deprecated Flutter APIs like .withOpacity(), which I updated after checking flutter analyze. Most importantly, it initially assumed /achievements/api/v1/... endpoints and token auth structures that did not exist in our Django backend, causing 404 and connection failures (Couldn't load your achievements) until I inspected our urls.py and views.py and added matching JSON API views. Finally, it did not automatically wire up the navigation from the "You" tab, so I manually integrated the entry points into profile_page.dart and verified the flow on localhost. No AI-generated images or media assets are used in the app or in Figma.
+
+### Veronika (Garden)
+
+I used AI as a learning assistant and mentor while developing the Garden Page module for our Flutter mobile application. My main goal was to understand how Flutter works, how to connect it to our existing Django backend, and how to integrate my work into the team's project.
+
+**Prompt strategy:** I asked AI for step-by-step explanations of Flutter project structure, widgets, responsive layouts, and navigation. I also used it to understand how Django REST Framework APIs communicate with Flutter through HTTP requests and JSON. Instead of only requesting finished code, I asked where each file should go, why certain changes were necessary, and how to test the application.
+
+**Debugging and problem solving:** AI helped me investigate several technical issues, including Dart analysis errors, missing dependencies, CORS problems when connecting Flutter Web to Django, and Git merge conflicts. I used its explanations to understand error messages and learn how to troubleshoot similar problems independently.
+
+**AI limitations and manual fixes:** AI sometimes suggested solutions based on outdated versions of our project. For example, it initially recommended replacing main.dart and widget_test.dart without considering the navigation, authentication, and tests already implemented by my teammates. I had to compare the suggestions with our updated repository, preserve the existing team functionality, and resolve conflicts manually. Some generated code also contained syntax errors, such as missing parentheses, which I identified through flutter analyze and corrected.
+
+Through this process, I gained a better understanding of Flutter widgets, API integration, asynchronous data loading, Git branching and merging, and debugging. AI helped me learn and work through unfamiliar technical problems, but I still had to adapt the code, test the results, and make decisions based on our project's actual requirements.
+
+### William (Community)
+
+I asked Claude to help me write the code. Since it was a brand new Claude who have no idea about the Django website's backend I had to give it extra information and correct it when it makes false assumptions. My initial prompt was to tell it to do it step by step and only code when I told it to do so.
+
+Chat: https://claude.ai/share/4b949a10-42d2-4848-9af3-41b587a8ac59
