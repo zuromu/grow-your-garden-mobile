@@ -6,6 +6,7 @@ class AppRoutes {
   static const login = '/login';
   static const register = '/register';
   static const you = '/you';
+  static const achievements = '/achievements';
   static const settings = '/settings';
   static const editProfile = '/edit-profile';
   static const favoritePlant = '/favorite-plant';

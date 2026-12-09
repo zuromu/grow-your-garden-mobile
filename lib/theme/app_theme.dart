@@ -12,12 +12,40 @@ class AppColors {
   static const inkSoft = Color(0xFF536057);
   static const line = Color(0xFFC1C8C1);
   static const danger = Color(0xFFE65E68);
+  static const textMuted = Color(0xFF9AACA2);
+  static const textDanger = Color(0xFFC9343F);
+  static const butter = Color(0xFFF5E5A8);
+  static const pink = Color(0xFFFFB8B9);
+  static const scrim = Color(0x660F1712);
+  static const bgPage = page;
+  static const borderSubtle = line;
+  static const borderStrong = ink;
+  static const textPrimary = ink;
+  static const textSecondary = inkSoft;
+  static const brandStrong = brand;
+  static const inverse = ink;
 }
 
 /// Fonts from the Figma Mobile Kit. The font files live in assets/fonts (see pubspec.yaml).
 /// Until they are there Flutter falls back to its default font, so nothing breaks.
 const titleFont = 'DMSerifDisplay';
 const bodyFont = 'NunitoSans';
+
+class AppText {
+  static TextStyle _n(double s, FontWeight w, double h, Color c) =>
+      TextStyle(fontFamily: bodyFont, fontSize: s, fontWeight: w, height: h, color: c);
+  static TextStyle _s(double s, double h, Color c) =>
+      TextStyle(fontFamily: titleFont, fontSize: s, height: h, color: c);
+
+  static final display = _s(40, 1.10, AppColors.ink);
+  static final heading = _s(20, 1.30, AppColors.ink);
+  static final title = _n(17, FontWeight.w700, 1.29, AppColors.ink);
+  static final label = _n(14, FontWeight.w700, 1.29, AppColors.ink);
+  static final button = _n(16, FontWeight.w700, 1.25, AppColors.ink);
+  static final body = _n(14, FontWeight.w400, 1.43, AppColors.inkSoft);
+  static final bodyLg = _n(16, FontWeight.w400, 1.50, AppColors.inkSoft);
+  static final caption = _n(12, FontWeight.w600, 1.33, AppColors.inkSoft);
+}
 
 ThemeData buildAppTheme() {
   final base = ThemeData(useMaterial3: true, fontFamily: bodyFont);

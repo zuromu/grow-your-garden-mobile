@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
-
 import '../models/profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
@@ -263,6 +262,17 @@ class _ProfileViewState extends State<ProfileView> {
         if (profile.isOwner) ...[
           const SizedBox(height: 16),
           _StreakCard(streak: _dayStreak),
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.emoji_events_outlined, color: AppColors.brand),
+              title: const Text('My goals & milestones'),
+              subtitle: const Text('Track your goals and achievements'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(AppRoutes.achievements),
+            ),
+          ),
         ],
         const SizedBox(height: 16),
         SegmentedPills(
@@ -275,7 +285,19 @@ class _ProfileViewState extends State<ProfileView> {
           // Only your own posts for now: the garden API can't filter by another gardener yet
           profile.isOwner ? const _MyPostsGrid() : const _EmptyCard(text: 'Garden posts show up here soon.')
         else if (_tab == 1)
-          const _EmptyCard(text: 'Badges show up here soon.')
+          Column(
+            children: [
+              const _EmptyCard(text: 'Your badges, goals, and milestones live in Achievements.'),
+              if (profile.isOwner) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => context.push(AppRoutes.achievements),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('View achievements'),
+                ),
+              ],
+            ],
+          )
         else
           _AboutCard(profile: profile),
       ],

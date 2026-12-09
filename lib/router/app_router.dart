@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 
 import '../screens/community_page.dart';
+import '../screens/achievements_screen.dart';
 import '../screens/events_page.dart';
 import '../screens/delete_account_page.dart';
 import '../screens/edit_profile_page.dart';
@@ -38,6 +39,10 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
     return null;
   },
   routes: [
+    GoRoute(
+      path: AppRoutes.achievements,
+      builder: (context, state) => const AchievementsScreen(),
+    ),
     GoRoute(
       path: AppRoutes.login,
       builder: (context, state) => LoginPage(
