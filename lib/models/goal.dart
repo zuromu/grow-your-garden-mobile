@@ -43,7 +43,7 @@ class Goal {
       description: (json['description'] ?? json['reason']) as String? ?? '',
       targetValue: ((json['target_value'] ?? json['target']) as num?)?.toInt() ?? 1,
       currentValue: ((json['current_value'] ?? json['done']) as num?)?.toInt() ?? 0,
-      unit: json['unit'] as String? ?? '',
+      unit: (json['unit'] ?? json['plant_name']) as String? ?? '',
       deadline: (json['deadline'] ?? json['finish_by']) != null
           ? DateTime.tryParse((json['deadline'] ?? json['finish_by']) as String)
           : null,
