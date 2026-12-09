@@ -35,6 +35,8 @@ class _EventFormPageState extends State<EventFormPage> {
 
   // Hosting is 3 steps (0 Basics, 1 When, 2 Details). Editing shows everything on one page.
   int _step = 0;
+  // Date errors show only after the user tried to go on (Next or Save), not on arrival
+  bool _checkedWhen = false;
   static const _stepNames = ['Basics', 'When', 'Details'];
   bool _dirty = false;
   bool _sending = false;
@@ -113,7 +115,7 @@ class _EventFormPageState extends State<EventFormPage> {
   }
 
   Future<void> _submit() async {
-    setState(() => _serverErrors = {});
+    setState(() { _serverErrors = {}; _checkedWhen = true; });
     final formOk = _formKey.currentState!.validate();
     final dateOk = !_show(1) || (_dateError() == null && _endError() == null);
     if (!formOk || !dateOk) {
@@ -227,6 +229,7 @@ class _EventFormPageState extends State<EventFormPage> {
   // Checks only the fields on the current step (fields on other steps are not on screen)
   bool _stepIsValid() {
     final formOk = _formKey.currentState!.validate();
+    if (_step == 1) _checkedWhen = true;
     final dateOk = _step != 1 || (_dateError() == null && _endError() == null);
     if (!formOk || !dateOk) setState(() {});
     return formOk && dateOk;
@@ -246,8 +249,8 @@ class _EventFormPageState extends State<EventFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final dateError = _dateError();
-    final endError = _endError();
+    final dateError = _checkedWhen || _editing ? _dateError() : null;
+    final endError = _checkedWhen || _editing ? _endError() : null;
     return PopScope(
       canPop: !_dirty && (_editing || _step == 0),
       onPopInvokedWithResult: (didPop, result) async {
@@ -320,6 +323,8 @@ class _EventFormPageState extends State<EventFormPage> {
             }
             final plants = snapshot.data ?? [];
             return DropdownButtonFormField<String?>(
+              // The dropdown would use the big serif title style by default
+              style: const TextStyle(fontFamily: bodyFont, fontSize: 16, color: AppColors.ink),
               initialValue: plants.any((p) => p.slug == _plant) ? _plant : null,
               isExpanded: true,
               decoration: _box('Theme plant', helper: snapshot.hasData ? null : 'Loading plants...'),

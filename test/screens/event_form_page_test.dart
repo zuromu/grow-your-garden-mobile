@@ -88,6 +88,7 @@ void main() {
 
     // Step 2: the date and time. Next without them says what is missing.
     expect(find.text('Start time'), findsOneWidget);
+    expect(find.text('Please pick a date.'), findsNothing); // no error before the user tries
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Please pick a date.'), findsOneWidget);
