@@ -95,6 +95,10 @@ class _EncyclopediaPlantDetailPageState extends State<EncyclopediaPlantDetailPag
             : Image.network(image, fit: BoxFit.cover,
                 loadingBuilder: (context, child, progress) => progress == null ? child : Container(color: AppColors.brandTint),
                 errorBuilder: (_, _, _) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, size: 60, color: AppColors.brand)))),
+          // A soft light fade at the top so the phone's clock stays readable over the photo
+          const Positioned(left: 0, right: 0, top: 0, height: 110, child: IgnorePointer(child: DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0x99FFFFFF), Color(0x00FFFFFF)]))))),
           // The white sheet's rounded top, drawn over the photo's bottom edge
           Positioned(left: 0, right: 0, bottom: 0, child: Container(height: 26,
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))))),
