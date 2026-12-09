@@ -52,7 +52,7 @@ Future<bool> ensureEncyclopediaLogin(BuildContext context, String action) async 
       ]),
     )),
   );
-  username.dispose();
-  password.dispose();
+  // No dispose: the sheet is still animating out and using its fields
+  // (disposing early gives a red '_dependents.isEmpty' screen). They are freed with the sheet.
   return result ?? false;
 }
