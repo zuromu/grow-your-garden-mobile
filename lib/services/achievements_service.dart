@@ -157,7 +157,7 @@ class AchievementsService {
     }
     if (code == 404) {
       throw ApiException(
-        "This achievement item isn't here anymore.",
+        'Achievements API endpoint was not found on the server (404).',
         statusCode: code,
       );
     }

@@ -25,6 +25,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
       AchievementsService(token: context.read<AuthProvider>().token);
 
   LoadState state = LoadState.loading;
+  String? loadErrorMessage;
   String filter = 'All';
   final plants = const ['All', 'Cherry tomato', 'Basil', 'Lettuce'];
 
@@ -39,7 +40,10 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => state = LoadState.loading);
+    setState(() {
+      state = LoadState.loading;
+      loadErrorMessage = null;
+    });
     try {
       final overview = await _service.getOverview();
       if (!mounted) return;
@@ -49,9 +53,12 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
         milestones = overview.milestones;
         state = LoadState.data;
       });
-    } on ApiException {
+    } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => state = LoadState.error);
+      setState(() {
+        state = LoadState.error;
+        loadErrorMessage = error.message;
+      });
     }
   }
 
@@ -209,7 +216,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                       child: StateMessage(
                         icon: Icons.cloud_off_outlined,
                         title: "Couldn't load your achievements",
-                        message: 'Check your connection and try again.',
+                        message: loadErrorMessage ?? 'Could not load achievements.',
                         actionLabel: 'Try again',
                         onAction: _loadData,
                       ),
