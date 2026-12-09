@@ -51,6 +51,9 @@ class _FavoritePlantPageState extends State<FavoritePlantPage> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
+    } on PlantApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

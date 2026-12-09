@@ -47,7 +47,12 @@ class PlantService {
       String message = 'Request failed (${response.statusCode}).';
       try {
         final data = jsonDecode(response.body);
-        if (data is Map && data['detail'] != null) message = data['detail'].toString();
+        if (data is Map && data['detail'] != null) {
+          message = data['detail'].toString();
+        } else if (data is Map && data.isNotEmpty) {
+          // Field errors, like {"name": ["Collection name cannot exceed 100 characters."]}
+          message = data.values.expand((v) => v is List ? v : [v]).join(' ');
+        }
       } catch (_) {}
       throw PlantApiException(message, statusCode: response.statusCode);
     }

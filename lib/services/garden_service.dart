@@ -40,7 +40,10 @@ class GardenService {
       try {
         final json = jsonDecode(response.body);
         if (json is Map) {
-          message = (json['detail'] ?? json.values.join(' ')).toString();
+          // DRF field errors are lists: {"caption": ["Please write a caption."]}
+          message = (json['detail'] ??
+                  json.values.expand((v) => v is List ? v : [v]).join(' '))
+              .toString();
         }
       } catch (_) {}
       throw GardenApiException(message, response.statusCode);
