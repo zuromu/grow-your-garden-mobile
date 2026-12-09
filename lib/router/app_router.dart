@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart' show WidgetsBinding;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -47,6 +48,8 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
           final router = GoRouter.of(context);
           final comeBack = state.extra == loginAndComeBack;
           await context.read<AuthProvider>().login(username, password);
+          // Logging in makes the router refresh; let that finish first, or it puts this page back
+          await WidgetsBinding.instance.endOfFrame;
           if (comeBack && router.canPop()) {
             router.pop();
           } else {
