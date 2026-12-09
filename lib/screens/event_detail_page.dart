@@ -1,3 +1,6 @@
+import '../router/app_router.dart' show loginAndComeBack;
+import '../router/routes.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,20 +27,23 @@ void showLoginSheet(BuildContext context, String title) {
   showModalBottomSheet(
     context: context,
     showDragHandle: true,
-    builder: (context) => _SheetBody(
+    builder: (sheetContext) => _SheetBody(
       title: title,
       children: [
         const Text("You need an account for this. You'll come right back here after logging in."),
         const SizedBox(height: 16),
-        // Log in opens the login page once the team's token login is ready
         FilledButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            Navigator.pop(sheetContext);
+            // Login comes back here when it is done (the route pops after login)
+            GoRouter.of(context).push(AppRoutes.login, extra: loginAndComeBack);
+          },
           style: FilledButton.styleFrom(backgroundColor: eventBrand, minimumSize: const Size.fromHeight(48)),
           child: const Text('Log in'),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(sheetContext),
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           child: const Text('Not now'),
         ),
@@ -263,7 +269,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
               if (event.themePlantName != null) ...[PlantTag(name: event.themePlantName!), const SizedBox(height: 12)],
               Text(event.name, style: const TextStyle(fontFamily: titleFont, fontSize: 32, height: 1.2, color: eventInk)),
               const SizedBox(height: 14),
-              Row(
+              // Tapping the host opens their profile
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: event.host.isEmpty ? null : () => context.push(AppRoutes.profile(event.host)),
+                child: Row(
                 children: [
                   CircleAvatar(
                     radius: 18,
@@ -280,7 +290,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     ],
                   ),
                 ],
-              ),
+              )),
               const SizedBox(height: 16),
               _tile(Icons.calendar_today_outlined, longDate(event.startTime), eventTimeRange(event)),
               _tile(Icons.place_outlined, event.location, null),

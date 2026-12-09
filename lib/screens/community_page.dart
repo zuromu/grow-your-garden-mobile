@@ -11,7 +11,7 @@ import '../services/community_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/motion.dart';
 import '../widgets/state_message.dart';
-import '../services/event_service.dart' show ApiException;
+import '../services/event_service.dart' show ApiException, EventService;
 import 'event_detail_page.dart' show showLoginSheet;
 
 // Colors from the Figma that aren't in AppColors yet.
@@ -34,7 +34,11 @@ class GardenerAvatar extends StatelessWidget {
   Widget build(BuildContext context) => CircleAvatar(
         radius: size / 2,
         backgroundColor: _colors[name.hashCode.abs() % _colors.length],
-        backgroundImage: picture.isEmpty ? null : NetworkImage(picture),
+        // The server can send "/profile/x/picture/", so make it a full address
+        backgroundImage: picture.isEmpty
+            ? null
+            : NetworkImage(picture.startsWith('/') ? '${EventService.baseUrl}$picture' : picture),
+        onBackgroundImageError: picture.isEmpty ? null : (_, _) {},
         child: picture.isEmpty
             ? Text(initials, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink))
             : null,

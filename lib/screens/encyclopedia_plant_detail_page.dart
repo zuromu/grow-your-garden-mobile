@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import '../router/routes.dart';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
@@ -274,8 +276,10 @@ class _RelatedEvents extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text('${eventTimeRange(event)} · ${event.location}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: const Icon(Icons.chevron_right),
+                // Pass the login, so RSVP works without asking to log in again
                 onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => EventDetailPage(eventId: event.id!))),
+                  builder: (_) => EventDetailPage(eventId: event.id!,
+                    service: EventService(token: context.read<AuthProvider>().token)))),
               ),
         ],
       );
@@ -310,11 +314,15 @@ class _GardenPosts extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: AppColors.brandSoft,
-                  child: Text((post['author_name'] ?? post['username'] ?? '?').toString().characters.first.toUpperCase(),
+                  // isEmpty check: an empty author_name would crash .first
+                  child: Text(_firstLetter(post['author_name'] ?? post['username']),
                     style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800)),
                 ),
                 title: Text(post['caption']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text('@${post['username'] ?? ''} · ${post['like_count'] ?? 0} likes'),
+                // Tapping a post's row opens the person who posted it
+                onTap: (post['username'] ?? '').toString().isEmpty ? null
+                    : () => context.push(AppRoutes.profile(post['username'].toString())),
               ),
         ],
       );
@@ -364,4 +372,9 @@ class _DetailError extends StatelessWidget {
       const Spacer(flex: 2),
     ]),
   ));
+}
+
+String _firstLetter(Object? name) {
+  final text = name?.toString().trim() ?? '';
+  return text.isEmpty ? '?' : text.characters.first.toUpperCase();
 }

@@ -1,6 +1,8 @@
 
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
+import '../router/routes.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -37,10 +39,21 @@ class _GardenPageState extends State<GardenPage> {
       GardenService(token: context.read<AuthProvider>().token);
   bool get _loggedIn => context.read<AuthProvider>().isLoggedIn;
 
+  String? _token;
+  bool _started = false;
+
+  // Load on start, and again whenever the user logs in or out (the tab stays alive)
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = context.watch<AuthProvider>().token;
+    if (!_started || token != _token) {
+      final reload = _started;
+      _started = true;
+      _token = token;
+      if (reload && token == null && _filter == 'mine') _filter = 'all';
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _refresh(); });
+    }
   }
 
   void _message(String message) {
@@ -635,7 +648,14 @@ class _GardenPageState extends State<GardenPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(
+            // Tapping the gardener opens their profile
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                final username = (post['username'] ?? '').toString();
+                if (username.isNotEmpty) context.push(AppRoutes.profile(username));
+              },
+              child: Row(
               children: [
                 CircleAvatar(
                   radius: 18,
@@ -677,7 +697,7 @@ class _GardenPageState extends State<GardenPage> {
                     icon: const Icon(Icons.more_horiz),
                   ),
               ],
-            ),
+            )),
           ),
           if ((post['photo_url'] ?? '').toString().isNotEmpty)
             DoubleTapHeart(
