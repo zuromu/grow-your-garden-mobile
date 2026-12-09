@@ -418,8 +418,9 @@ class _GardenPageState extends State<GardenPage> {
                           onPressed: () => Navigator.pop(ctx, false),
                           child: const Text('Cancel'),
                         ),
-                        TextButton(
+                        FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                           child: const Text('Delete'),
                         ),
                       ],
@@ -619,7 +620,7 @@ class _GardenPageState extends State<GardenPage> {
       errorBuilder: (_, _, _) => Container(
         height: height ?? 180,
         color: AppColors.brandTint,
-        child: const Icon(Icons.broken_image_outlined),
+        child: const Icon(Icons.local_florist_outlined, color: AppColors.brand),
       ),
     )),
   );

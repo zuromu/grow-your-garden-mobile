@@ -36,6 +36,17 @@ class GrowYourGardenApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       routerConfig: router ?? appRouter,
+      // Wait for the saved login before any tab loads its data, so liked posts
+      // and RSVPs show right after reopening the app. Tests without an
+      // AuthProvider skip the wait.
+      builder: (context, child) {
+        final auth = context.watch<AuthProvider?>();
+        if (auth == null || auth.isReady) return child!;
+        return const ColoredBox(
+          color: AppColors.page,
+          child: Center(child: Icon(Icons.spa, size: 56, color: AppColors.brand)),
+        );
+      },
     );
   }
 }

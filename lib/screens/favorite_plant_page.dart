@@ -7,6 +7,7 @@ import '../providers/profile_provider.dart';
 import '../services/event_service.dart' show ApiException;
 import '../services/plant_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/circle_icon_button.dart';
 
 /// Pick, change or remove your favorite plant. Tapping a plant saves it.
 class FavoritePlantPage extends StatefulWidget {
@@ -83,7 +84,17 @@ class _FavoritePlantPageState extends State<FavoritePlantPage> {
   Widget build(BuildContext context) {
     final current = context.watch<ProfileProvider>().profile?.favoritePlant;
     return Scaffold(
-      appBar: AppBar(title: const Text('Favorite plant')),
+      // Same header as Settings: round back button and a small bold title
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 56,
+        titleSpacing: 12,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: CircleIconButton(icon: Icons.chevron_left, tooltip: 'Back', onPressed: () => Navigator.maybePop(context)),
+        ),
+        title: const Text('Favorite plant', style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w700)),
+      ),
       body: Column(
         children: [
           Padding(
@@ -91,9 +102,16 @@ class _FavoritePlantPageState extends State<FavoritePlantPage> {
             child: TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
+              // The soft green pill search used on Plants and Events
+              decoration: InputDecoration(
                 hintText: 'Search plants',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: AppColors.brandTint,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: AppColors.brand)),
               ),
             ),
           ),
