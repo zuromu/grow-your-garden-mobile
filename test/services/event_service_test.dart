@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grow_your_garden_mobile/models/event.dart';
@@ -107,5 +108,31 @@ void main() {
           headers: {'content-type': 'application/json'});
     }));
     expect(await service.getMyUsername(), 'ben');
+  });
+
+  test('a picked cover photo is sent as multipart with the token', () async {
+    late http.BaseRequest sent;
+    final service = EventService(token: 'abc123', client: MockClient((request) async {
+      sent = request;
+      return http.Response(jsonEncode(eventJson()), 201, headers: jsonHeaders);
+    }));
+    final event = Event(name: 'Seed swap', description: 'Bring seeds', location: 'UI', startTime: DateTime.utc(2027, 1, 2));
+    await service.createEvent(event, cover: Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]));
+    expect(sent.headers['content-type'], startsWith('multipart/form-data'));
+    expect(sent.headers['Authorization'], 'Token abc123');
+    final body = latin1.decode((sent as http.Request).bodyBytes);
+    expect(body, contains('name="cover_upload"'));
+    expect(body, contains('name="end_time"'));
+  });
+
+  test('no photo keeps the JSON body', () async {
+    late http.Request sent;
+    final service = EventService(client: MockClient((request) async {
+      sent = request;
+      return http.Response(jsonEncode(eventJson()), 200, headers: jsonHeaders);
+    }));
+    final event = Event(name: 'Seed swap', description: 'Bring seeds', location: 'UI', startTime: DateTime.utc(2027, 1, 2));
+    await service.updateEvent('abc', event);
+    expect(sent.headers['Content-Type'], startsWith('application/json'));
   });
 }

@@ -117,8 +117,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return typed.startsWith('https://') ? typed : saved;
   }
 
-  void _openLink(String target) => setState(() => _linkTarget = target);
-
   Future<void> _uploadPhoto() async {
     final image = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -339,7 +337,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           spacing: 16,
                           children: [
                             _ActionLink(label: 'Upload a photo', onTap: _uploadPhoto),
-                            _ActionLink(label: 'Paste a link', onTap: () => _openLink('picture_url')),
                             if (_selectedPicture != null || pictureUrl.isNotEmpty)
                               _ActionLink(
                                 label: 'Remove my profile picture',
@@ -372,7 +369,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       spacing: 16,
                       children: [
                         _ActionLink(label: 'Upload a banner', onTap: _uploadBanner),
-                        _ActionLink(label: 'Paste a link', onTap: () => _openLink('banner_url')),
                         if (bannerUrl.isNotEmpty)
                           _ActionLink(
                             label: 'Remove my banner',
@@ -495,7 +491,7 @@ class _Labelled extends StatelessWidget {
   }
 }
 
-/// A small bold text link, like "Paste a link" in the design.
+/// A small bold text link, like "Upload a photo" in the design.
 class _ActionLink extends StatelessWidget {
   const _ActionLink({required this.label, required this.onTap, this.color = AppColors.brand});
 

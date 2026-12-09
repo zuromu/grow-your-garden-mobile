@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../widgets/circle_icon_button.dart';
 import 'package:provider/provider.dart';
 
 import '../models/profile.dart';
@@ -63,7 +65,19 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
   Widget build(BuildContext context) {
     if (_notFound) return const _GardenerGone();
     return Scaffold(
-      appBar: AppBar(title: Text(_profile?.displayName ?? '@${widget.username}')),
+      // Figma 999:10614: just a back button, the name shows in the profile itself
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 56,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: CircleIconButton(
+            icon: Icons.chevron_left,
+            tooltip: 'Back',
+            onPressed: () => Navigator.maybePop(context),
+          ),
+        ),
+      ),
       body: _loading
           ? const ProfileSkeleton()
           : _profile != null

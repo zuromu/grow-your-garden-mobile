@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/answer.dart';
@@ -5,10 +6,12 @@ import '../models/question.dart';
 import '../services/community_service.dart';
 import '../theme/app_theme.dart';
 import '../providers/auth_provider.dart';
-import '../services/event_service.dart' show ApiException;
+import '../services/event_service.dart' show ApiException, EventService;
 import 'event_detail_page.dart' show showLoginSheet;
-import 'community_page.dart' show timeAgo;
-import 'events_page.dart' show MessageBox;
+import 'community_page.dart' show timeAgo, GardenerAvatar;
+import '../widgets/circle_icon_button.dart';
+import '../widgets/segmented_pills.dart';
+import '../widgets/state_message.dart';
 import 'question_form_page.dart';
 
 import 'package:provider/provider.dart';
@@ -278,6 +281,12 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
     }
   }
 
+  Future<void> _share() async {
+    await Clipboard.setData(ClipboardData(
+        text: '${EventService.baseUrl}/community/show_question/${_question.id}/'));
+    if (mounted) _toast('Link copied. Anyone with it can open this question.');
+  }
+
   Widget _answerSection() {
     if (_loading) {
       return const Padding(
@@ -286,41 +295,32 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
       );
     }
     if (_error != null) {
-      return MessageBox(
-        icon: Icons.close,
+      return StateMessage(
+        error: true,
+        icon: Icons.cloud_off_outlined,
         title: "Couldn't load answers",
-        message: _error.toString(),
+        message: _error is ApiException
+            ? (_error as ApiException).message
+            : 'Check your connection and try again.',
         buttonLabel: 'Try again',
         onPressed: _load,
       );
     }
     if (_answers.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: Column(
-          children: [
-            Text(
-              'No answers yet',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Someone who grows the same plant usually answers within a day.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.inkSoft),
-            ),
-          ],
-        ),
+      return const StateMessage(
+        icon: Icons.forum_outlined,
+        title: 'Be the first to answer',
+        message: 'Share what worked for you. Be kind, we all started somewhere.',
       );
     }
+    // The best answer stands out when sorted by most helpful (Figma 997:9926)
+    final top = _filter == 'most_helpful' && _answers.first.voteCount > 0 ? _answers.first.id : null;
     return Column(
       children: [
         for (final answer in _answers)
           _AnswerCard(
             answer: answer,
+            top: answer.id == top,
             onVote: () => _voteAnswer(answer),
             onEdit: () => _editAnswer(answer),
             onDelete: () => _deleteAnswer(answer),
@@ -335,6 +335,7 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
     final q = _question;
     final count = q.answerCount;
     final countText = count == 1 ? '1 answer' : '$count answers';
+    final filterKeys = _filters.keys.toList();
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -343,148 +344,101 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text(
-            'Question',
-            style: TextStyle(
-              fontFamily: bodyFont,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+          automaticallyImplyLeading: false,
+          leadingWidth: 56,
+          titleSpacing: 12,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: CircleIconButton(
+              icon: Icons.chevron_left,
+              tooltip: 'Back',
+              onPressed: () => Navigator.maybePop(context),
             ),
           ),
+          title: const Text(
+            'Question',
+            style: TextStyle(fontFamily: bodyFont, fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          actions: [
+            CircleIconButton(icon: Icons.ios_share, tooltip: 'Copy link', onPressed: _share),
+            const SizedBox(width: 16),
+          ],
         ),
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
             children: [
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: AppColors.brandSoft,
-                            child: Text(
-                              q.authorInitials,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${q.authorName} asked · ${timeAgo(q.createdAt)} ago',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.inkSoft,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        q.title,
-                        style: const TextStyle(
-                          fontFamily: titleFont,
-                          fontSize: 28,
-                          height: 1.2,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        q.body,
-                        style: const TextStyle(
-                          color: AppColors.inkSoft,
-                          height: 1.5,
-                        ),
-                      ),
-                      if (q.plantName != null) ...[
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1B9BB),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              q.plantName!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: _voteQuestion,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              width: 44,
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: q.isVoted
-                                    ? AppColors.brand
-                                    : AppColors.page,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.arrow_upward,
-                                    size: 18,
-                                    color: q.isVoted
-                                        ? Colors.white
-                                        : AppColors.ink,
-                                  ),
-                                  Text(
-                                    '${q.voteCount}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: q.isVoted
-                                          ? Colors.white
-                                          : AppColors.ink,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            countText,
-                            style: const TextStyle(color: AppColors.inkSoft),
-                          ),
-                        ],
-                      ),
-                    ],
+              Row(
+                children: [
+                  GardenerAvatar(
+                    name: q.authorName,
+                    initials: q.authorInitials,
+                    picture: q.authorPicture,
+                    size: 32,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${q.canEdit || q.canDelete ? 'You' : q.authorName} asked · ${timeAgo(q.createdAt)} ago',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                q.title,
+                style: const TextStyle(fontFamily: titleFont, fontSize: 24, height: 30 / 24, color: AppColors.ink),
+              ),
+              if (q.body.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  q.body,
+                  style: const TextStyle(fontSize: 16, height: 1.5, color: AppColors.inkSoft),
+                ),
+              ],
+              if (q.plantName != null) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFB8B9),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      q.plantName!,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink),
+                    ),
                   ),
                 ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _VotePill(
+                    voted: q.isVoted,
+                    label: '${q.voteCount}',
+                    icon: Icons.arrow_upward,
+                    outlined: true,
+                    onTap: _voteQuestion,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    countText,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+                  ),
+                ],
               ),
               if (q.canEdit || q.canDelete) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBF0B2),
+                    color: const Color(0xFFF5E5A8),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
@@ -492,37 +446,40 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
                     children: [
                       const Text(
                         'You asked this',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.ink,
-                        ),
+                        style: TextStyle(fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w700, color: AppColors.ink),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 10),
                       const Text(
                         'Only you see this. You can edit or delete it unless someone answers.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.inkSoft,
-                        ),
+                        style: TextStyle(fontSize: 14, height: 20 / 14, color: AppColors.ink),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
                           if (q.canEdit)
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: _edit,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(52),
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.ink,
+                                  side: const BorderSide(color: AppColors.ink, width: 1.5),
+                                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                ),
                                 child: const Text('Edit question'),
                               ),
                             ),
-                          if (q.canEdit && q.canDelete)
-                            const SizedBox(width: 12),
+                          if (q.canEdit && q.canDelete) const SizedBox(width: 12),
                           if (q.canDelete)
                             Expanded(
                               child: FilledButton(
                                 onPressed: _delete,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.danger,
+                                  minimumSize: const Size.fromHeight(52),
+                                  backgroundColor: const Color(0xFFFFB8B9),
+                                  foregroundColor: AppColors.ink,
+                                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                                 ),
                                 child: const Text('Delete'),
                               ),
@@ -533,82 +490,119 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text(
-                countText,
-                style: const TextStyle(
-                  fontFamily: titleFont,
-                  fontSize: 22,
-                  color: AppColors.ink,
+                count == 0 ? 'No answers yet' : countText,
+                style: const TextStyle(fontFamily: titleFont, fontSize: 20, height: 26 / 20, color: AppColors.ink),
+              ),
+              if (count > 1) ...[
+                const SizedBox(height: 16),
+                SegmentedPills(
+                  labels: _filters.values.toList(),
+                  selected: filterKeys.indexOf(_filter),
+                  onChanged: (i) => _setFilter(filterKeys[i]),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in _filters.entries)
-                    ChoiceChip(
-                      label: Text(entry.value),
-                      selected: _filter == entry.key,
-                      onSelected: (_) => _setFilter(entry.key),
-                      showCheckmark: false,
-                      backgroundColor: Colors.white,
-                      selectedColor: AppColors.brand,
-                      shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppColors.line),
-                      labelStyle: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _filter == entry.key
-                            ? Colors.white
-                            : AppColors.ink,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 16),
               _answerSection(),
             ],
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: loggedIn
-                // Looks like a text field, but opens the sheet when tapped
-                ? InkWell(
-                    onTap: _write,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: AppColors.brandTint,
-                        borderRadius: BorderRadius.circular(999),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: loggedIn
+                  // Looks like a text field, but opens the sheet when tapped
+                  ? InkWell(
+                      onTap: _write,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: AppColors.brandTint,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 24, color: AppColors.ink),
+                            SizedBox(width: 10),
+                            Text(
+                              'Write an answer...',
+                              style: TextStyle(fontSize: 16, color: Color(0xFF9AACA2)),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.edit_outlined,
-                            size: 20,
-                            color: AppColors.inkSoft,
-                          ),
-                          SizedBox(width: 12),
-                          Text(
-                            'Write an answer...',
-                            style: TextStyle(color: AppColors.inkSoft),
-                          ),
-                        ],
+                    )
+                  : FilledButton(
+                      onPressed: _write, // shows the "Log in to answer" sheet
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.brand,
+                        minimumSize: const Size.fromHeight(52),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
+                      child: const Text('Log in to answer'),
                     ),
-                  )
-                : FilledButton(
-                    onPressed: _write, // shows the "Log in to answer" sheet
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    child: const Text('Log in to answer'),
-                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Up-vote or "Helpful" pill. Turns green when voted and gives a small pop.
+class _VotePill extends StatelessWidget {
+  const _VotePill({
+    required this.voted,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.outlined = false,
+  });
+
+  final bool voted;
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = voted ? Colors.white : AppColors.ink;
+    return Material(
+      color: voted ? AppColors.brand : (outlined ? Colors.white : AppColors.page),
+      shape: StadiumBorder(
+        side: outlined && !voted ? const BorderSide(color: AppColors.line) : BorderSide.none,
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: outlined ? 14 : 12, vertical: outlined ? 10 : 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TweenAnimationBuilder<double>(
+                key: ValueKey(voted),
+                tween: Tween(begin: voted ? 1.3 : 1.0, end: 1.0),
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                child: Icon(icon, size: 24, color: fg),
+              ),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontSize: 14, height: 18 / 14, fontWeight: FontWeight.w700, color: fg)),
+            ],
           ),
         ),
       ),
@@ -619,128 +613,92 @@ class _QuestionThreadPageState extends State<QuestionThreadPage> {
 class _AnswerCard extends StatelessWidget {
   const _AnswerCard({
     required this.answer,
+    required this.top,
     required this.onVote,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Answer answer;
+  final bool top;
   final VoidCallback onVote;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: AppColors.brandSoft,
-                  child: Text(
-                    answer.authorInitials,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    answer.authorName,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${timeAgo(answer.createdAt)} ago',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-                if (answer.canEdit || answer.canDelete)
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(
-                      Icons.more_vert,
-                      size: 20,
-                      color: AppColors.inkSoft,
-                    ),
-                    onSelected: (value) =>
-                        value == 'edit' ? onEdit() : onDelete(),
-                    itemBuilder: (_) => [
-                      if (answer.canEdit)
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      if (answer.canDelete)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text(
-                            'Delete',
-                            style: TextStyle(color: AppColors.danger),
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              answer.body,
-              style: const TextStyle(color: AppColors.ink, height: 1.4),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: onVote,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: top ? AppColors.brandTint : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: top
+            ? Border.all(color: AppColors.brand, width: 1.5)
+            : Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GardenerAvatar(
+                name: answer.authorName,
+                initials: answer.authorInitials,
+                picture: answer.authorPicture,
+                size: 32,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      answer.isVoted ? Icons.favorite : Icons.favorite_border,
-                      size: 18,
-                      color: answer.isVoted
-                          ? AppColors.brand
-                          : AppColors.inkSoft,
-                    ),
-                    const SizedBox(width: 6),
                     Text(
-                      'Helpful · ${answer.voteCount}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: answer.isVoted
-                            ? FontWeight.w800
-                            : FontWeight.w400,
-                        color: answer.isVoted
-                            ? AppColors.brand
-                            : AppColors.inkSoft,
-                      ),
+                      answer.authorName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, height: 18 / 14, fontWeight: FontWeight.w700, color: AppColors.ink),
+                    ),
+                    Text(
+                      '${timeAgo(answer.createdAt)} ago',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
+              if (answer.canEdit || answer.canDelete)
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.more_vert, size: 20, color: AppColors.inkSoft),
+                  onSelected: (value) => value == 'edit' ? onEdit() : onDelete(),
+                  itemBuilder: (_) => [
+                    if (answer.canEdit) const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    if (answer.canDelete)
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete', style: TextStyle(color: AppColors.danger)),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            answer.body,
+            style: const TextStyle(fontSize: 16, height: 1.5, color: AppColors.ink),
+          ),
+          const SizedBox(height: 10),
+          _VotePill(
+            voted: answer.isVoted,
+            label: 'Helpful · ${answer.voteCount}',
+            icon: Icons.arrow_upward,
+            onTap: onVote,
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The "Your answer" sheet. Pops with the new Answer when it is posted.
 class _AnswerSheet extends StatefulWidget {
   const _AnswerSheet({
     required this.service,
@@ -804,34 +762,50 @@ class _AnswerSheetState extends State<_AnswerSheet> {
   Widget build(BuildContext context) {
     return Padding(
       // viewInsets.bottom is the keyboard height, so the sheet rises above it
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Your answer',
-            style: TextStyle(
-              fontFamily: titleFont,
-              fontSize: 24,
-              color: AppColors.ink,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Your answer',
+                  style: TextStyle(fontFamily: titleFont, fontSize: 20, height: 26 / 20, color: AppColors.ink),
+                ),
+              ),
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: IconButton(
+                  tooltip: 'Close',
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(backgroundColor: AppColors.page),
+                  onPressed: _busy ? null : () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: AppColors.ink),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          const Text('Answer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
+          const SizedBox(height: 6),
           TextField(
             controller: _controller,
             enabled: !_busy,
             autofocus: true,
             minLines: 3,
             maxLines: 6,
+            style: const TextStyle(fontSize: 16, color: AppColors.ink),
             decoration: InputDecoration(
-              hintText: 'Share what worked for you. Be kind, we all started somewhere.',
+              helperText: 'Share what worked for you. Be kind, we all started somewhere.',
+              helperMaxLines: 2,
               errorText: _error,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.brand, width: 2),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -839,18 +813,10 @@ class _AnswerSheetState extends State<_AnswerSheet> {
             onPressed: _busy ? null : _submit,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brand,
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
+              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Post answer'),
+            child: Text(_busy ? 'Posting...' : 'Post answer'),
           ),
         ],
       ),

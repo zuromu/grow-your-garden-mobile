@@ -89,5 +89,14 @@ ThemeData buildAppTheme() {
         borderSide: const BorderSide(color: AppColors.line),
       ),
     ),
+    // Figma motion spec: snackbars float above the tab or bottom bar
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    // Sheets: white, top corners 28, scrim #0F1712 at 40%
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      modalBarrierColor: Color(0x660F1712),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    ),
   );
 }

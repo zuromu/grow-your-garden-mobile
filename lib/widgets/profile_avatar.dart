@@ -14,11 +14,11 @@ class ProfileAvatar extends StatelessWidget {
   Color get _background {
     switch (profile.avatarColor) {
       case 'pink':
-        return const Color(0xFFFFD9E8);
+        return const Color(0xFFFFB8B9);
       case 'lilac':
-        return const Color(0xFFE4DAFF);
+        return const Color(0xFFD1D4FF);
       case 'yellow':
-        return const Color(0xFFFFF0B3);
+        return const Color(0xFFF5E5A8);
       default:
         return AppColors.brandSoft;
     }

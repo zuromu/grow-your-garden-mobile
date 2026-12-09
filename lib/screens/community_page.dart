@@ -10,13 +10,36 @@ import '../providers/auth_provider.dart';
 import '../services/community_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/motion.dart';
-import 'events_page.dart' show MessageBox;
+import '../widgets/state_message.dart';
 import '../services/event_service.dart' show ApiException;
 import 'event_detail_page.dart' show showLoginSheet;
 
 // Colors from the Figma that aren't in AppColors yet.
-const _tagPink = Color(0xFFF1B9BB);
-const _noAnswerYellow = Color(0xFFFBF0B2);
+const _tagPink = Color(0xFFFFB8B9);
+const _butter = Color(0xFFF5E5A8);
+
+/// A gardener's round picture, or their initials on one of the Figma avatar colours.
+/// The colour comes from the name, so the same person always gets the same one.
+class GardenerAvatar extends StatelessWidget {
+  const GardenerAvatar({super.key, required this.name, required this.initials, this.picture = '', this.size = 20});
+
+  final String name;
+  final String initials;
+  final String picture;
+  final double size;
+
+  static const _colors = [_tagPink, Color(0xFFD1D4FF), _butter, AppColors.brandTint];
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+        radius: size / 2,
+        backgroundColor: _colors[name.hashCode.abs() % _colors.length],
+        backgroundImage: picture.isEmpty ? null : NetworkImage(picture),
+        child: picture.isEmpty
+            ? Text(initials, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.ink))
+            : null,
+      );
+}
 
 /// "2 hr", "3 d", "1 mo" like the Figma cards.
 String timeAgo(DateTime time) {
@@ -217,11 +240,11 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
-  Widget _message(MessageBox box) => RefreshIndicator(
+  Widget _message(Widget box) => RefreshIndicator(
     onRefresh: _load,
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [box],
     ),
   );
@@ -229,25 +252,30 @@ class _CommunityPageState extends State<CommunityPage> {
   // Loading, error, empty, or the cards
   Widget _body() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.brand),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [for (var i = 0; i < 3; i++) const _QuestionSkeleton()],
       );
     }
     if (_error != null) {
       return _message(
-        MessageBox(
-          icon: Icons.close,
+        StateMessage(
+          icon: Icons.cloud_off_outlined,
           title: "Couldn't load questions",
-          message: _error.toString(),
+          message: _error is ApiException
+              ? (_error as ApiException).message
+              : 'Check your connection and try again.',
           buttonLabel: 'Try again',
           onPressed: _load,
+          error: true,
         ),
       );
     }
     if (_items.isEmpty) {
       if (_query.isNotEmpty) {
         return _message(
-          MessageBox(
+          StateMessage(
+            big: true,
             icon: Icons.search,
             title: 'No questions found',
             message:
@@ -258,7 +286,9 @@ class _CommunityPageState extends State<CommunityPage> {
         );
       }
       return _message(
-        MessageBox(
+        StateMessage(
+          big: true,
+          circleColor: _butter,
           icon: Icons.forum_outlined,
           title: 'No questions yet',
           message:
@@ -272,7 +302,7 @@ class _CommunityPageState extends State<CommunityPage> {
       onRefresh: _load,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         itemCount: _items.length,
         itemBuilder: (context, i) => EnterUp(
           key: ValueKey(_items[i].id),
@@ -289,6 +319,32 @@ class _CommunityPageState extends State<CommunityPage> {
     );
   }
 
+  Widget _chip(QuestionSort option) {
+    final selected = _sort == option;
+    return ChoiceChip(
+      label: Text(option.label),
+      selected: selected,
+      onSelected: (_) {
+        setState(() => _sort = option);
+        _load(silent: false);
+      },
+      showCheckmark: false,
+      backgroundColor: Colors.white,
+      selectedColor: AppColors.brand,
+      shape: const StadiumBorder(),
+      side: selected ? BorderSide.none : const BorderSide(color: AppColors.line),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      labelPadding: EdgeInsets.zero,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: const VisualDensity(vertical: 0.5),
+      labelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: selected ? Colors.white : AppColors.ink,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loggedIn = context.watch<AuthProvider>().token != null;
@@ -298,47 +354,43 @@ class _CommunityPageState extends State<CommunityPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _onSearchChanged,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search questions or plants...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: AppColors.brandTint,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide.none,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: SizedBox(
+              height: 48,
+              child: TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search questions or plants...',
+                  hintStyle: const TextStyle(color: Color(0xFF9AACA2)),
+                  prefixIcon: const Icon(Icons.search, color: AppColors.ink),
+                  contentPadding: EdgeInsets.zero,
+                  filled: true,
+                  fillColor: AppColors.brandTint,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Wrap(
-              spacing: 8,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
               children: [
-                for (final option in QuestionSort.values)
-                  if (option != QuestionSort.mine || loggedIn)
-                    ChoiceChip(
-                      label: Text(option.label),
-                      selected: _sort == option,
-                      onSelected: (_) {
-                        setState(() => _sort = option);
-                        _load(silent: false);
-                      },
-                      showCheckmark: false,
-                      backgroundColor: Colors.white,
-                      selectedColor: AppColors.brand,
-                      shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppColors.line),
-                      labelStyle: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _sort == option ? Colors.white : AppColors.ink,
-                      ),
-                    ),
+                for (final option in [QuestionSort.latest, QuestionSort.popular, QuestionSort.unpopular]) ...[
+                  _chip(option),
+                  const SizedBox(width: 8),
+                ],
+                if (loggedIn) ...[
+                  // Figma 1202:13926: a thin line between the sorts and "Mine"
+                  Container(width: 1, height: 24, color: AppColors.line),
+                  const SizedBox(width: 8),
+                  _chip(QuestionSort.mine),
+                ],
               ],
             ),
           ),
@@ -349,11 +401,46 @@ class _CommunityPageState extends State<CommunityPage> {
         onPressed: _ask,
         backgroundColor: AppColors.brand,
         foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
+        extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+        extendedTextStyle: const TextStyle(fontFamily: bodyFont, fontSize: 16, fontWeight: FontWeight.w700),
         icon: const Icon(Icons.add),
         label: const Text('Ask a question'),
       ),
     );
   }
+}
+
+// Grey placeholder in the shape of a question card (Figma 997:8852)
+class _QuestionSkeleton extends StatelessWidget {
+  const _QuestionSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Shimmer(
+        child: Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: const Padding(
+            padding: EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: 48, height: 56, radius: 14),
+                SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 240, height: 16),
+                    SizedBox(height: 8),
+                    SkeletonBox(width: 200, height: 12),
+                    SizedBox(height: 8),
+                    SkeletonBox(width: 120, height: 18, radius: 9),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class QuestionCard extends StatelessWidget {
@@ -371,41 +458,41 @@ class QuestionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final answers = question.answerCount;
+    final voted = question.isVoted;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Vote column: tap to vote or remove your vote
+              // Vote box: tap to vote or remove your vote
               InkWell(
                 onTap: onVote,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 44,
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  width: 48,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: question.isVoted ? AppColors.brand : AppColors.page,
-                    borderRadius: BorderRadius.circular(12),
+                    color: voted ? AppColors.brand : AppColors.page,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.arrow_upward,
-                        size: 18,
-                        color: question.isVoted ? Colors.white : AppColors.ink,
-                      ),
+                      Icon(Icons.arrow_upward, size: 24, color: voted ? Colors.white : AppColors.ink),
+                      const SizedBox(height: 2),
                       Text(
                         '${question.voteCount}',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: question.isVoted
-                              ? Colors.white
-                              : AppColors.ink,
+                          fontSize: 17,
+                          height: 22 / 17,
+                          fontWeight: FontWeight.w700,
+                          color: voted ? Colors.white : AppColors.ink,
                         ),
                       ),
                     ],
@@ -419,62 +506,48 @@ class QuestionCard extends StatelessWidget {
                   children: [
                     Text(
                       question.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                      ),
+                      style: const TextStyle(fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      question.body,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.inkSoft,
-                        height: 1.4,
+                    if (question.body.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        question.body,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, height: 20 / 14, color: AppColors.inkSoft),
                       ),
-                    ),
-                    const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 6),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         if (question.plantName != null)
                           _Pill(text: question.plantName!, color: _tagPink),
-                        _Pill(
-                          text: answers == 0
-                              ? 'No answers yet'
-                              : answers == 1
-                              ? '1 answer'
-                              : '$answers answers',
-                          color: answers == 0
-                              ? _noAnswerYellow
-                              : AppColors.brandTint,
-                        ),
+                        if (answers == 0)
+                          const _Pill(text: 'No answers yet', color: _butter)
+                        else
+                          _Pill(
+                            text: answers == 1 ? '1 answer' : '$answers answers',
+                            color: AppColors.brandTint,
+                            textColor: AppColors.brand,
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 10,
-                          backgroundColor: AppColors.brandSoft,
-                          child: Text(
-                            question.authorInitials,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                            ),
-                          ),
+                        GardenerAvatar(
+                          name: question.authorName,
+                          initials: question.authorInitials,
+                          picture: question.authorPicture,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${question.authorName} · ${timeAgo(question.createdAt)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.inkSoft,
+                        Flexible(
+                          child: Text(
+                            '${question.authorName} · ${timeAgo(question.createdAt)}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                           ),
                         ),
                       ],
@@ -491,26 +564,23 @@ class QuestionCard extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.color});
+  const _Pill({required this.text, required this.color, this.textColor = AppColors.ink});
 
   final String text;
   final Color color;
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.ink,
-        ),
+        style: TextStyle(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w600, color: textColor),
       ),
     );
   }
