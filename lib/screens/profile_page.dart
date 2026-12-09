@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
 
 import '../models/profile.dart';
@@ -144,7 +145,7 @@ class ProfileSkeleton extends StatelessWidget {
           height: height,
           decoration: BoxDecoration(color: AppColors.line.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(radius)),
         );
-    return Padding(
+    return Shimmer(child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +159,7 @@ class ProfileSkeleton extends StatelessWidget {
           block(double.infinity, 80, radius: 20),
         ],
       ),
-    );
+    ));
   }
 }
 

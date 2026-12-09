@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/plants_provider.dart';
 import '../services/plant_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/motion.dart';
 import '../widgets/pill_chip.dart';
 import '../widgets/plant_card.dart';
 
@@ -103,10 +104,9 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
                   PillChip(label: entry.value, selected: state.category == entry.key,
                     onTap: () => state.setCategory(entry.key)),
               ]),
-              if (state.activeCount > 0) ...[
-                const SizedBox(height: 12),
-                _AppliedBar(state: state),
-              ],
+              AnimatedSize(duration: const Duration(milliseconds: 200), curve: Curves.easeOut,
+                child: state.activeCount == 0 ? const SizedBox(width: double.infinity)
+                  : Padding(padding: const EdgeInsets.only(top: 12), child: _AppliedBar(state: state))),
             ],
           )),
           const SizedBox(height: 14),
@@ -180,9 +180,10 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
                 final columns = constraints.maxWidth >= 600 ? 3 : 2;
                 final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
                 return Wrap(spacing: 16, runSpacing: 16, children: [
-                  for (final Plant plant in state.plants)
-                    SizedBox(width: width, child: PlantCard(plant: plant, service: _service,
-                      onTap: () => context.push('/encyclopedia/plants/${plant.slug}'))),
+                  for (final (i, Plant plant) in state.plants.indexed)
+                    SizedBox(width: width, child: EnterUp(key: ValueKey(plant.slug), index: i, child: Pressable(
+                      child: PlantCard(plant: plant, service: _service,
+                        onTap: () => context.push('/encyclopedia/plants/${plant.slug}'))))),
                 ]);
               }),
             ]);
@@ -237,12 +238,17 @@ class _FiltersButton extends StatelessWidget {
         const Icon(Icons.tune, size: 18, color: AppColors.ink),
         const SizedBox(width: 6),
         const Text('Filters', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
-        if (count > 0) ...[
-          const SizedBox(width: 6),
-          Container(width: 20, height: 20, alignment: Alignment.center,
-            decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
-            child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))),
-        ],
+        // The badge pops in a beat after the button changes colour
+        AnimatedSize(duration: const Duration(milliseconds: 200), curve: Curves.easeOut, child: count == 0
+          ? const SizedBox.shrink()
+          : Padding(padding: const EdgeInsets.only(left: 6), child: TweenAnimationBuilder<double>(
+              key: ValueKey(count), tween: Tween(begin: 0.6, end: 1), curve: Curves.easeOutBack,
+              duration: const Duration(milliseconds: 250),
+              builder: (context, v, child) => Transform.scale(scale: v, child: child),
+              child: Container(width: 20, height: 20, alignment: Alignment.center,
+                decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
+                child: Text('$count', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white))))),
+        ),
       ]),
     )),
   );

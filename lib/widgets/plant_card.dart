@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'motion.dart';
 
 import '../models/plant.dart';
 import '../services/plant_service.dart';
@@ -86,7 +87,7 @@ class PlantCardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget bar(double width) => Container(height: 12, width: width, margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(6)));
-    return Container(
+    return Shimmer(child: Container(
       clipBehavior: Clip.antiAlias,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.line)),
@@ -95,6 +96,6 @@ class PlantCardSkeleton extends StatelessWidget {
         Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 14), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [bar(100), bar(70), bar(90)])),
       ]),
-    );
+    ));
   }
 }

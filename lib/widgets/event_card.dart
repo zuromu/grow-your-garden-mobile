@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'motion.dart';
 
 import '../models/event.dart';
 import '../theme/app_theme.dart';
@@ -253,7 +254,7 @@ class EventCardSkeleton extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(color: eventTint, borderRadius: BorderRadius.circular(height / 2)),
         );
-    return Container(
+    return Shimmer(child: Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -273,6 +274,6 @@ class EventCardSkeleton extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
