@@ -225,6 +225,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
         Stack(
           children: [
             EventCover(event: event, height: 320),
+            // A soft light fade at the top so the phone's clock stays readable over the photo
+            const Positioned(left: 0, right: 0, top: 0, height: 110, child: IgnorePointer(child: DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Color(0x99FFFFFF), Color(0x00FFFFFF)])),
+            ))),
             Positioned(
               left: 0,
               right: 0,
