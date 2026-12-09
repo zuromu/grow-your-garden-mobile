@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import '../router/routes.dart';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/motion.dart';
 import 'package:provider/provider.dart';
@@ -95,6 +97,10 @@ class _EncyclopediaPlantDetailPageState extends State<EncyclopediaPlantDetailPag
             : Image.network(image, fit: BoxFit.cover,
                 loadingBuilder: (context, child, progress) => progress == null ? child : Container(color: AppColors.brandTint),
                 errorBuilder: (_, _, _) => Container(color: AppColors.brandTint, child: const Icon(Icons.spa, size: 60, color: AppColors.brand)))),
+          // A soft light fade at the top so the phone's clock stays readable over the photo
+          const Positioned(left: 0, right: 0, top: 0, height: 110, child: IgnorePointer(child: DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0x99FFFFFF), Color(0x00FFFFFF)]))))),
           // The white sheet's rounded top, drawn over the photo's bottom edge
           Positioned(left: 0, right: 0, bottom: 0, child: Container(height: 26,
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))))),
@@ -270,8 +276,10 @@ class _RelatedEvents extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text('${eventTimeRange(event)} · ${event.location}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: const Icon(Icons.chevron_right),
+                // Pass the login, so RSVP works without asking to log in again
                 onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => EventDetailPage(eventId: event.id!))),
+                  builder: (_) => EventDetailPage(eventId: event.id!,
+                    service: EventService(token: context.read<AuthProvider>().token)))),
               ),
         ],
       );
@@ -306,11 +314,15 @@ class _GardenPosts extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: AppColors.brandSoft,
-                  child: Text((post['author_name'] ?? post['username'] ?? '?').toString().characters.first.toUpperCase(),
+                  // isEmpty check: an empty author_name would crash .first
+                  child: Text(_firstLetter(post['author_name'] ?? post['username']),
                     style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800)),
                 ),
                 title: Text(post['caption']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text('@${post['username'] ?? ''} · ${post['like_count'] ?? 0} likes'),
+                // Tapping a post's row opens the person who posted it
+                onTap: (post['username'] ?? '').toString().isEmpty ? null
+                    : () => context.push(AppRoutes.profile(post['username'].toString())),
               ),
         ],
       );
@@ -360,4 +372,9 @@ class _DetailError extends StatelessWidget {
       const Spacer(flex: 2),
     ]),
   ));
+}
+
+String _firstLetter(Object? name) {
+  final text = name?.toString().trim() ?? '';
+  return text.isEmpty ? '?' : text.characters.first.toUpperCase();
 }

@@ -12,9 +12,11 @@ void main() {
   testWidgets('the app opens on the Garden page with the tab bar', (WidgetTester tester) async {
     // main.dart provides AuthProvider above the app, so the test does too
     await tester.pumpWidget(ChangeNotifierProvider(
-      create: (_) => AuthProvider(),
+      create: (_) => AuthProvider()..load(),
       child: const GrowYourGardenApp(),
     ));
+    // A splash shows until the saved login is read, then the tabs appear
+    await tester.pump();
     await tester.pump();
 
     // The Garden page title and its filter chips

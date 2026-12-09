@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart' show WidgetsBinding;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -24,13 +25,17 @@ import '../widgets/app_shell.dart';
 /// The app's routes. Pass the AuthProvider so the router follows the session:
 /// someone who logs in leaves the login and register pages for the You tab.
 /// Guests can browse every tab, so nothing else is blocked.
+/// Pass as `extra` when pushing the login page to come back after logging in.
+const loginAndComeBack = 'login-and-come-back';
+
 GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
   initialLocation: '/garden',
   refreshListenable: auth,
   redirect: (context, state) {
     final onAuthPage = state.matchedLocation == AppRoutes.login ||
         state.matchedLocation == AppRoutes.register;
-    if (auth != null && auth.isLoggedIn && onAuthPage) return AppRoutes.you;
+    // Login opened from a "Log in to ..." sheet comes back to that screen instead
+    if (auth != null && auth.isLoggedIn && onAuthPage && state.extra != loginAndComeBack) return AppRoutes.you;
     return null;
   },
   routes: [
@@ -42,10 +47,19 @@ GoRouter createAppRouter({AuthProvider? auth}) => GoRouter(
       path: AppRoutes.login,
       builder: (context, state) => LoginPage(
         onClose: () => context.canPop() ? context.pop() : context.go('/garden'),
-        initialMessage: state.extra is String ? state.extra as String : null,
+        initialMessage: state.extra is String && state.extra != loginAndComeBack ? state.extra as String : null,
         onLogin: (username, password) async {
+          // Grab the router first: logging in rebuilds this page, so `context` is gone afterwards
+          final router = GoRouter.of(context);
+          final comeBack = state.extra == loginAndComeBack;
           await context.read<AuthProvider>().login(username, password);
-          if (context.mounted) context.go(AppRoutes.you);
+          // Logging in makes the router refresh; let that finish first, or it puts this page back
+          await WidgetsBinding.instance.endOfFrame;
+          if (comeBack && router.canPop()) {
+            router.pop();
+          } else {
+            router.go(AppRoutes.you);
+          }
         },
       ),
     ),

@@ -10,6 +10,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('a saved token the server rejects is dropped when the app starts', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'dead'});
+    final auth = AuthProvider(client: MockClient((request) async => http.Response('{"detail":"Invalid token."}', 401)));
+    await auth.load();
+    expect(auth.isReady, true);
+    expect(auth.isLoggedIn, false);
+    expect((await SharedPreferences.getInstance()).getString('auth_token'), isNull);
+  });
+
+  test('a saved token is kept when the check fails for any other reason (offline)', () async {
+    SharedPreferences.setMockInitialValues({'auth_token': 'good'});
+    final auth = AuthProvider(client: MockClient((request) async => throw http.ClientException('offline')));
+    await auth.load();
+    expect(auth.token, 'good');
+  });
+
   test('login saves the token and logout clears it', () async {
     final auth = AuthProvider(
       client: MockClient((request) async {
@@ -24,7 +40,7 @@ void main() {
     expect(auth.token, 'abc123');
 
     // A fresh provider finds the saved token, like reopening the app.
-    final reopened = AuthProvider();
+    final reopened = AuthProvider(client: MockClient((_) async => http.Response('{}', 200)));
     await reopened.load();
     expect(reopened.token, 'abc123');
 
@@ -68,7 +84,7 @@ void main() {
 
   test('load marks the provider ready', () async {
     SharedPreferences.setMockInitialValues({'auth_token': 'saved'});
-    final auth = AuthProvider();
+    final auth = AuthProvider(client: MockClient((_) async => http.Response('{}', 200)));
     expect(auth.isReady, false);
     await auth.load();
     expect(auth.isReady, true);

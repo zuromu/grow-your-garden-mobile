@@ -58,8 +58,19 @@ class SettingsPage extends StatelessWidget {
             ]),
             const SizedBox(height: 24),
           ],
-          const _Group(label: 'ABOUT', rows: [
-            _Row(icon: Icons.info_outline, label: 'About Grow Your Garden'),
+          _Group(label: 'ABOUT', rows: [
+            _Row(
+              icon: Icons.info_outline,
+              label: 'About Grow Your Garden',
+              // Flutter's about box: app name, version and the open source licenses
+              onTap: () => showAboutDialog(
+                context: context,
+                applicationName: 'Grow Your Garden',
+                applicationVersion: 'version 1.0',
+                applicationIcon: const Icon(Icons.spa, color: AppColors.brand, size: 40),
+                applicationLegalese: 'Made by Group 1 KKI for Platform-Based Development, Universitas Indonesia.',
+              ),
+            ),
           ]),
           if (loggedIn) ...[
             const SizedBox(height: 24),

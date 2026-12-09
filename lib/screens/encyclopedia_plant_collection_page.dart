@@ -64,16 +64,22 @@ class _EncyclopediaPlantCollectionPageState extends State<EncyclopediaPlantColle
               controller: controller,
               hint: 'e.g. My Balcony',
               textInputAction: TextInputAction.done,
-              onSubmitted: (value) => Navigator.pop(sheetContext, value.trim()),
+              onSubmitted: (value) {
+                if (value.trim().isNotEmpty) Navigator.pop(sheetContext, value.trim());
+              },
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.pop(sheetContext, controller.text.trim()),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            // Create stays off until the collection has a name
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => FilledButton(
+                onPressed: value.text.trim().isEmpty ? null : () => Navigator.pop(sheetContext, value.text.trim()),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                child: const Text('Create'),
               ),
-              child: const Text('Create'),
             ),
           ],
         ),
@@ -99,7 +105,8 @@ class _EncyclopediaPlantCollectionPageState extends State<EncyclopediaPlantColle
         content: Text('Delete "${collection['name']}"?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger), child: const Text('Delete')),
         ],
       ),
     );

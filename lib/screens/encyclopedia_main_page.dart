@@ -127,9 +127,21 @@ class _EncyclopediaMainPageState extends State<EncyclopediaMainPage> {
               }
               final collections = snapshot.data ?? [];
               if (collections.isEmpty) {
-                return Align(alignment: Alignment.centerLeft, child: Text(
-                  context.read<AuthProvider>().token == null ? 'Log in to view your collections' : 'No collections yet. Tap See all to create one.',
-                  style: const TextStyle(color: AppColors.inkSoft, fontSize: 12)));
+                final guest = context.read<AuthProvider>().token == null;
+                // A small card instead of a lonely line of text
+                return Material(color: Colors.white, borderRadius: BorderRadius.circular(16),
+                  child: InkWell(borderRadius: BorderRadius.circular(16),
+                    onTap: () => guest ? context.push('/login') : context.push('/encyclopedia/collections'),
+                    child: Container(padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.line)),
+                      child: Row(children: [
+                        Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.bookmark_add_outlined, color: AppColors.brand)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(guest ? 'Log in to save plants into collections' : 'No collections yet. Make your first one.',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink))),
+                        const Icon(Icons.chevron_right, color: AppColors.inkSoft),
+                      ]))));
               }
               return ListView.separated(scrollDirection: Axis.horizontal, itemCount: collections.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8), itemBuilder: (context, index) {

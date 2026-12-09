@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
+import '../router/app_router.dart' show loginAndComeBack;
+import '../router/routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/event.dart';
@@ -37,12 +40,28 @@ class _EventsPageState extends State<EventsPage> {
 
   static const _filters = {'upcoming': 'Upcoming', 'month': 'This month', 'mine': 'My events'};
 
+  String? _token;
+
   @override
   void initState() {
     super.initState();
     _events = EventsProvider(() => _service);
-    _events.load();
   }
+
+  // Load on start, and again whenever the user logs in or out (the tab stays alive)
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Nullable: tests build this page without an AuthProvider
+    final token = context.watch<AuthProvider?>()?.token;
+    if (token != _token || !_loadedOnce) {
+      _token = token;
+      _loadedOnce = true;
+      _events.load();
+    }
+  }
+
+  bool _loadedOnce = false;
 
   // Debounce: wait until the user stops typing for 300 ms, so we don't call the API on every letter
   void _onSearchChanged(String text) {
@@ -300,7 +319,7 @@ class _EventsPageState extends State<EventsPage> {
         title: 'Log in to see your events',
         message: 'Events you host or RSVP to will show up here.',
         buttonLabel: 'Log in',
-        onPressed: () {},
+        onPressed: () => context.push(AppRoutes.login, extra: loginAndComeBack),
       );
     }
     if (events.filter == 'month') {
